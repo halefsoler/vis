@@ -14,6 +14,38 @@ O que muda em relação ao Replit:
 O código detecta o ambiente sozinho: com `STORAGE_PROVIDER=s3` ele usa o bucket S3;
 sem essa variável, continua usando o Object Storage do Replit.
 
+## Usando só o Supabase (banco + arquivos)
+
+Dá para guardar tudo no Supabase: o Postgres dele é o banco, e o Supabase Storage é
+compatível com S3, então o mesmo adaptador do projeto funciona.
+
+1. **Banco** — em _Project Settings > Database > Connection string_, use a string do
+   **Connection pooler** (porta `6543`):
+
+   ```
+   DATABASE_URL=postgresql://postgres.<ref>:<senha>@aws-0-<regiao>.pooler.supabase.com:6543/postgres?sslmode=require
+   ```
+
+   Crie as tabelas com `DATABASE_URL="..." pnpm --filter @workspace/db run push`.
+
+2. **Arquivos** — crie um bucket **privado** (ex.: `vis-videos`) em _Storage_ e gere um par
+   de chaves S3 em _Storage > Settings > S3 access keys_:
+
+   ```
+   STORAGE_PROVIDER=s3
+   S3_BUCKET=vis-videos
+   S3_REGION=<a região do projeto, ex.: sa-east-1>
+   S3_ENDPOINT=https://<ref>.storage.supabase.co/storage/v1/s3
+   S3_ACCESS_KEY_ID=<access key>
+   S3_SECRET_ACCESS_KEY=<secret>
+   ```
+
+3. **CORS** — em _Storage > Settings_, libere `PUT`, `GET` e `HEAD` para o domínio da Vercel
+   e para `http://localhost:5173` (o navegador envia o vídeo direto para o bucket).
+
+Feito isso, pule para o passo 3 (importar na Vercel). As seções abaixo descrevem as
+alternativas (Neon para o banco, R2/S3 para os arquivos).
+
 ## 1. Banco de dados (Neon)
 
 1. Crie um projeto em <https://neon.tech> e copie a connection string **com pooling**
