@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Interactive Video Studio"
+description = "A Wistia/Mindstamp-style interactive video editor for companies to add timed interactions (lead capture forms, quizzes, buttons, hotspots) to videos. Features a Flora-inspired dark canvas editor with resizable panels: a large canvas on the left for placing and styling interaction pop-ups, and a video panel on the right with preview, timeline and timestamps. First milestone: Lead Capture form interactions with configurable branding."
+version = "1.0.0"
+id = "artifacts/video-studio"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 23687
+
+[services.development]
+run = "pnpm --filter @workspace/video-studio run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/video-studio", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/video-studio/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "23687"
+BASE_PATH = "/"

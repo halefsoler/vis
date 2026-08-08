@@ -1,1 +1,0 @@
-# VIS - Video Interactive Studio

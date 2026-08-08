@@ -1,0 +1,1163 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: Interactive Video Studio API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: videos
+    description: Video projects
+  - name: interactions
+    description: Timed interactions placed on videos
+  - name: leads
+    description: Captured leads from lead-capture forms
+  - name: branding
+    description: Per-video brand kit
+  - name: form-templates
+    description: Reusable lead form templates
+  - name: summary
+    description: Workspace overview
+  - name: playlists
+    description: Ordered groups of interactive videos
+  - name: Storage
+    description: Object storage upload and serving endpoints.
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /videos:
+    get:
+      operationId: listVideos
+      tags: [videos]
+      summary: List all video projects
+      responses:
+        "200":
+          description: List of videos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Video"
+    post:
+      operationId: createVideo
+      tags: [videos]
+      summary: Create a video project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VideoInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Video"
+  /videos/{id}:
+    get:
+      operationId: getVideo
+      tags: [videos]
+      summary: Get a video project
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Video
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Video"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
+    patch:
+      operationId: updateVideo
+      tags: [videos]
+      summary: Update a video project
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VideoUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Video"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
+    delete:
+      operationId: deleteVideo
+      tags: [videos]
+      summary: Delete a video project
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+  /videos/{id}/interactions:
+    get:
+      operationId: listInteractions
+      tags: [interactions]
+      summary: List interactions of a video, ordered by time
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Interactions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Interaction"
+    post:
+      operationId: createInteraction
+      tags: [interactions]
+      summary: Add an interaction to a video
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InteractionInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Interaction"
+  /interactions/{id}:
+    patch:
+      operationId: updateInteraction
+      tags: [interactions]
+      summary: Update an interaction (position, size, timing, config, style)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InteractionUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Interaction"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
+    delete:
+      operationId: deleteInteraction
+      tags: [interactions]
+      summary: Delete an interaction
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+  /interactions/{id}/leads:
+    post:
+      operationId: submitLead
+      tags: [leads]
+      summary: Submit a lead captured by a lead-capture interaction
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeadInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lead"
+  /videos/{id}/leads:
+    get:
+      operationId: listVideoLeads
+      tags: [leads]
+      summary: List leads captured on a video
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Leads
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Lead"
+  /videos/{id}/branding:
+    get:
+      operationId: getBranding
+      tags: [branding]
+      summary: Get the brand kit of a video
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Brand kit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Branding"
+    patch:
+      operationId: updateBranding
+      tags: [branding]
+      summary: Update the brand kit of a video
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BrandingUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Branding"
+  /team-members:
+    get:
+      operationId: listTeamMembers
+      summary: List team members
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TeamMember"
+    post:
+      operationId: createTeamMember
+      summary: Invite a team member
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamMemberInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamMember"
+  /team-members/{id}:
+    patch:
+      operationId: updateTeamMember
+      summary: Update a team member role
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamMemberUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamMember"
+    delete:
+      operationId: deleteTeamMember
+      summary: Remove a team member
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+  /videos/{id}/comments:
+    get:
+      operationId: listComments
+      summary: List comments of a video
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Comment"
+    post:
+      operationId: createComment
+      summary: Create a comment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommentInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Comment"
+  /comments/{id}:
+    patch:
+      operationId: updateComment
+      summary: Update a comment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommentUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Comment"
+    delete:
+      operationId: deleteComment
+      summary: Delete a comment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+  /form-templates:
+    get:
+      operationId: listFormTemplates
+      tags: [form-templates]
+      summary: List saved lead form templates
+      responses:
+        "200":
+          description: List of form templates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FormTemplate"
+    post:
+      operationId: createFormTemplate
+      tags: [form-templates]
+      summary: Save a lead form configuration as a reusable template
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FormTemplateInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormTemplate"
+  /form-templates/{id}:
+    delete:
+      operationId: deleteFormTemplate
+      tags: [form-templates]
+      summary: Delete a form template
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+  /playlists:
+    get:
+      operationId: listPlaylists
+      tags: [playlists]
+      summary: List playlists with video counts
+      responses:
+        "200":
+          description: Playlists
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Playlist"
+    post:
+      operationId: createPlaylist
+      tags: [playlists]
+      summary: Create a playlist
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlaylistInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Playlist"
+  /playlists/{id}:
+    get:
+      operationId: getPlaylist
+      tags: [playlists]
+      summary: Get a playlist with its ordered videos
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Playlist detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaylistDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
+    patch:
+      operationId: updatePlaylist
+      tags: [playlists]
+      summary: Rename a playlist
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlaylistInput"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Playlist"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
+    delete:
+      operationId: deletePlaylist
+      tags: [playlists]
+      summary: Delete a playlist
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+  /playlists/{id}/videos:
+    post:
+      operationId: addPlaylistVideo
+      tags: [playlists]
+      summary: Add a video to the end of a playlist (no-op if already present)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlaylistVideoInput"
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaylistDetail"
+        "404":
+          description: Playlist or video not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
+  /playlists/{id}/videos/{videoId}:
+    delete:
+      operationId: removePlaylistVideo
+      tags: [playlists]
+      summary: Remove a video from a playlist
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: videoId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Removed
+  /playlists/{id}/order:
+    put:
+      operationId: reorderPlaylistVideos
+      tags: [playlists]
+      summary: Set the full order of videos in a playlist
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlaylistOrderInput"
+      responses:
+        "200":
+          description: Reordered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaylistDetail"
+        "400":
+          description: Order does not match playlist contents
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
+  /summary:
+    get:
+      operationId: getSummary
+      tags: [summary]
+      summary: Workspace overview totals and recent leads
+      responses:
+        "200":
+          description: Summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceSummary"
+  /storage/uploads/request-url:
+    post:
+      tags: [Storage]
+      operationId: requestUploadUrl
+      summary: Request a presigned URL for file upload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadUrlRequest'
+      responses:
+        '200':
+          description: Presigned upload URL generated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadUrlResponse'
+        '400':
+          description: Missing or invalid required fields.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Failed to generate upload URL.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /storage/uploads/finalize:
+    post:
+      tags: [Storage]
+      operationId: finalizeUpload
+      summary: Finalize an upload by marking the object as publicly readable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FinalizeUploadInput'
+      responses:
+        '200':
+          description: Upload finalized; object is publicly readable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinalizeUploadResult'
+        '400':
+          description: Missing or invalid objectPath.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Object not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Failed to finalize upload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /storage/public-objects/{filePath}:
+    get:
+      tags: [Storage]
+      operationId: getPublicObject
+      summary: Serve a public asset from PUBLIC_OBJECT_SEARCH_PATHS
+      parameters:
+        - name: filePath
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Object content streamed with correct Content-Type.
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: File not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Failed to serve public object.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /storage/objects/{objectPath}:
+    get:
+      tags: [Storage]
+      operationId: getStorageObject
+      summary: Serve an object entity from PRIVATE_OBJECT_DIR
+      parameters:
+        - name: objectPath
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Object content streamed with correct Content-Type.
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: Object not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Failed to serve object.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    ErrorMessage:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+    Video:
+      type: object
+      required: [id, title, videoUrl, durationSec, showInteractionMarkers, createdAt]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        description: { type: ["string", "null"] }
+        videoUrl: { type: string }
+        thumbnailUrl: { type: ["string", "null"] }
+        durationSec: { type: number }
+        captionsUrl: { type: ["string", "null"], description: "URL do arquivo de legendas (.vtt)" }
+        showInteractionMarkers: { type: boolean, description: "Exibir marcadores de interações na barra de progresso do player público" }
+        createdAt: { type: string }
+    VideoInput:
+      type: object
+      required: [title, videoUrl]
+      properties:
+        title: { type: string, minLength: 1 }
+        description: { type: string }
+        videoUrl: { type: string }
+        thumbnailUrl: { type: string }
+        durationSec: { type: number }
+        captionsUrl: { type: string }
+        showInteractionMarkers: { type: boolean }
+    VideoUpdate:
+      type: object
+      properties:
+        title: { type: string, minLength: 1 }
+        description: { type: ["string", "null"] }
+        videoUrl: { type: string }
+        thumbnailUrl: { type: ["string", "null"] }
+        durationSec: { type: number }
+        captionsUrl: { type: ["string", "null"] }
+        showInteractionMarkers: { type: boolean }
+    Interaction:
+      type: object
+      required:
+        [id, videoId, kind, title, timeSec, pauseOnShow, action, x, y, width, height, config, createdAt]
+      properties:
+        id: { type: integer }
+        videoId: { type: integer }
+        kind:
+          type: string
+          enum: [lead_form, quiz, image, video, button, hotspot, transition]
+        title: { type: string }
+        timeSec: { type: number }
+        endTimeSec: { type: ["number", "null"] }
+        pauseOnShow: { type: boolean }
+        action:
+          type: string
+          enum: [pause, pause_blur, blur, skip]
+          description: "Ação ao exibir: pausar, pausar + blur, blur sem pausar, ou botão de pular"
+        blurDurationSec: { type: ["number", "null"], description: "Duração do blur (ação blur sem pausa), em segundos" }
+        x: { type: number, description: "Left position as percent of canvas (0-100)" }
+        y: { type: number, description: "Top position as percent of canvas (0-100)" }
+        width: { type: number, description: "Width as percent of canvas (0-100)" }
+        height: { type: number, description: "Height as percent of canvas (0-100)" }
+        config:
+          $ref: "#/components/schemas/InteractionConfig"
+        createdAt: { type: string }
+    InteractionConfig:
+      type: object
+      description: Kind-specific configuration payload
+      properties:
+        headline: { type: string }
+        subtext: { type: string }
+        buttonLabel: { type: string }
+        successMessage: { type: string }
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/FormField"
+        url: { type: string }
+        mediaUrl: { type: string }
+        question: { type: string }
+        options:
+          type: array
+          items: { type: string }
+        correctOption: { type: integer }
+        backgroundColor: { type: string }
+        textColor: { type: string }
+        accentColor: { type: string }
+        borderRadius: { type: number }
+        fontFamily: { type: string }
+        animationIn:
+          type: string
+          enum: [pop, slide, fade, none]
+        animationOut:
+          type: string
+          enum: [pop, slide, fade, none]
+        opacity: { type: number, minimum: 10, maximum: 100 }
+    FormField:
+      type: object
+      required: [label, fieldType, required]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        fieldType:
+          type: string
+          enum: [text, textarea, number, quantity, date, email, phone]
+        required: { type: boolean }
+        placeholder: { type: string }
+    InteractionInput:
+      type: object
+      required: [kind, title, timeSec]
+      properties:
+        kind:
+          type: string
+          enum: [lead_form, quiz, image, video, button, hotspot, transition]
+        title: { type: string, minLength: 1 }
+        timeSec: { type: number }
+        endTimeSec: { type: ["number", "null"] }
+        pauseOnShow: { type: boolean }
+        action:
+          type: string
+          enum: [pause, pause_blur, blur, skip]
+        blurDurationSec: { type: ["number", "null"] }
+        x: { type: number }
+        y: { type: number }
+        width: { type: number }
+        height: { type: number }
+        config:
+          $ref: "#/components/schemas/InteractionConfig"
+    InteractionUpdate:
+      type: object
+      properties:
+        title: { type: string, minLength: 1 }
+        timeSec: { type: number }
+        endTimeSec: { type: ["number", "null"] }
+        pauseOnShow: { type: boolean }
+        action:
+          type: string
+          enum: [pause, pause_blur, blur, skip]
+        blurDurationSec: { type: ["number", "null"] }
+        x: { type: number }
+        y: { type: number }
+        width: { type: number }
+        height: { type: number }
+        config:
+          $ref: "#/components/schemas/InteractionConfig"
+    Lead:
+      type: object
+      required: [id, interactionId, videoId, data, createdAt]
+      properties:
+        id: { type: integer }
+        interactionId: { type: integer }
+        videoId: { type: integer }
+        data:
+          type: object
+          additionalProperties: { type: string }
+        createdAt: { type: string }
+    LeadInput:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: { type: string }
+    Branding:
+      type: object
+      required: [videoId, primaryColor, backgroundColor, textColor, fontFamily, borderRadius]
+      properties:
+        videoId: { type: integer }
+        primaryColor: { type: string }
+        backgroundColor: { type: string }
+        textColor: { type: string }
+        fontFamily: { type: string }
+        borderRadius: { type: number }
+        logoUrl: { type: ["string", "null"] }
+    BrandingUpdate:
+      type: object
+      properties:
+        primaryColor: { type: string }
+        backgroundColor: { type: string }
+        textColor: { type: string }
+        fontFamily: { type: string }
+        borderRadius: { type: number }
+        logoUrl: { type: ["string", "null"] }
+    TeamMember:
+      type: object
+      required: [id, email, role, createdAt]
+      properties:
+        id: { type: integer }
+        email: { type: string }
+        role:
+          type: string
+          enum: [editor, viewer, commenter]
+        createdAt: { type: string }
+    TeamMemberInput:
+      type: object
+      required: [email, role]
+      properties:
+        email: { type: string, format: email }
+        role:
+          type: string
+          enum: [editor, viewer, commenter]
+    TeamMemberUpdate:
+      type: object
+      properties:
+        role:
+          type: string
+          enum: [editor, viewer, commenter]
+    Comment:
+      type: object
+      required: [id, videoId, author, body, interactionIds, createdAt]
+      properties:
+        id: { type: integer }
+        videoId: { type: integer }
+        author: { type: string }
+        body: { type: string }
+        interactionIds:
+          type: array
+          items: { type: integer }
+        createdAt: { type: string }
+    CommentInput:
+      type: object
+      required: [author, body]
+      properties:
+        author: { type: string, minLength: 1 }
+        body: { type: string, minLength: 1 }
+        interactionIds:
+          type: array
+          items: { type: integer }
+    CommentUpdate:
+      type: object
+      properties:
+        body: { type: string, minLength: 1 }
+        interactionIds:
+          type: array
+          items: { type: integer }
+    FormTemplate:
+      type: object
+      required: [id, name, config, createdAt]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        config:
+          $ref: "#/components/schemas/InteractionConfig"
+        createdAt: { type: string }
+    FormTemplateInput:
+      type: object
+      required: [name, config]
+      properties:
+        name: { type: string, minLength: 1 }
+        config:
+          $ref: "#/components/schemas/InteractionConfig"
+    Playlist:
+      type: object
+      required: [id, name, videoCount, createdAt]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        videoCount: { type: integer }
+        createdAt: { type: string }
+    PlaylistInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1 }
+    PlaylistItem:
+      type: object
+      required: [videoId, position, title, durationSec]
+      properties:
+        videoId: { type: integer }
+        position: { type: integer }
+        title: { type: string }
+        description: { type: ["string", "null"] }
+        thumbnailUrl: { type: ["string", "null"] }
+        durationSec: { type: number }
+    PlaylistDetail:
+      type: object
+      required: [id, name, createdAt, items]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        createdAt: { type: string }
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlaylistItem"
+    PlaylistVideoInput:
+      type: object
+      required: [videoId]
+      properties:
+        videoId: { type: integer }
+    PlaylistOrderInput:
+      type: object
+      required: [videoIds]
+      properties:
+        videoIds:
+          type: array
+          items: { type: integer }
+    WorkspaceSummary:
+      type: object
+      required: [totalVideos, totalInteractions, totalLeads, interactionsByKind, recentLeads]
+      properties:
+        totalVideos: { type: integer }
+        totalInteractions: { type: integer }
+        totalLeads: { type: integer }
+        interactionsByKind:
+          type: array
+          items:
+            $ref: "#/components/schemas/KindCount"
+        recentLeads:
+          type: array
+          items:
+            $ref: "#/components/schemas/Lead"
+    KindCount:
+      type: object
+      required: [kind, count]
+      properties:
+        kind: { type: string }
+        count: { type: integer }
+    UploadUrlRequest:
+      type: object
+      required: [name, size, contentType]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        size:
+          type: integer
+          minimum: 1
+        contentType:
+          type: string
+          minLength: 1
+    UploadUrlResponse:
+      type: object
+      required: [uploadURL, objectPath]
+      properties:
+        uploadURL:
+          type: string
+          format: uri
+        objectPath:
+          type: string
+        metadata:
+          $ref: '#/components/schemas/UploadUrlRequest'
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+    FinalizeUploadInput:
+      type: object
+      required: [objectPath]
+      properties:
+        objectPath:
+          type: string
+          minLength: 1
+          pattern: '^/objects/.+'
+    FinalizeUploadResult:
+      type: object
+      required: [objectPath]
+      properties:
+        objectPath:
+          type: string

@@ -1,0 +1,3 @@
+- [Orval zod codegen quirk](zod-codegen-quirk.md) — generated zod file must import from 'zod/v4' (codegen script seds it); serialize Dates to ISO strings in routes.
+- [Portabilidade fora do Replit](vercel-portability.md) — storage/base path/pool trocam por env var, com o comportamento do Replit como padrão.
+- [Object storage signed-URL lesson](object-storage-setup.md) — never parse objectPath from the presigned URL; generate the id server-side and return the canonical /objects path with the signed URL.
