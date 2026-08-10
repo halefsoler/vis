@@ -42,12 +42,18 @@ export default function Home() {
             {/* A marca é o mesmo símbolo do menu Interactions e do ponteiro do
                 estúdio. Interagir é o que o produto faz, e o cursor é o
                 instrumento disso: um símbolo só liga as três coisas. */}
-            <div className="flex items-center gap-3 mb-2">
-              <span className="w-11 h-11 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center shrink-0">
-                <MousePointerClick className="w-6 h-6" strokeWidth={2.2} />
+            {/* O nome sai da tela mas continua no documento: leitores de tela
+                e o índice da página precisam de um título, e a imagem sozinha
+                não diz nada para quem não a vê. */}
+            <h1 className="mb-3">
+              <span className="sr-only">VIS — Video Interactive Studio</span>
+              <span
+                aria-hidden="true"
+                className="w-14 h-14 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center"
+              >
+                <MousePointerClick className="w-8 h-8" strokeWidth={2.2} />
               </span>
-              <h1 className="text-4xl font-light tracking-tight text-foreground">VIS <span className="text-muted-foreground text-2xl font-light">Video Interactive Studio</span></h1>
-            </div>
+            </h1>
             <p className="text-muted-foreground text-lg">Seu espaço de trabalho interativo.</p>
           </div>
           <div className="flex items-center gap-4">
