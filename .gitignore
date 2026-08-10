@@ -56,3 +56,4 @@ artifacts/video-studio/public/ffmpeg/
 
 # Vercel (vinculo local do projeto, criado pela CLI)
 .vercel
+.env*

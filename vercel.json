@@ -1,11 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "pnpm install --no-frozen-lockfile",
+  "installCommand": "pnpm install --no-frozen-lockfile && pnpm --filter @workspace/api-server run build",
   "buildCommand": "BASE_PATH=/ pnpm --filter @workspace/video-studio run build",
   "outputDirectory": "artifacts/video-studio/dist/public",
   "framework": null,
   "functions": {
-    "api/index.ts": {
+    "api/index.mjs": {
       "maxDuration": 30
     }
   },

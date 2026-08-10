@@ -84,10 +84,20 @@ alternativas (Neon para o banco, R2/S3 para os arquivos).
 
 1. Importe o repositório do GitHub em <https://vercel.com/new>.
 2. A Vercel lê o `vercel.json` da raiz — não é preciso configurar build nem output:
-   - install: `pnpm install --no-frozen-lockfile`
+   - install: `pnpm install --no-frozen-lockfile` seguido do build do api-server
    - build: `BASE_PATH=/ pnpm --filter @workspace/video-studio run build`
    - output: `artifacts/video-studio/dist/public`
    - `/api/*` vai para a função; todo o resto cai no `index.html` (SPA).
+
+   O api-server é empacotado no passo de instalação, e não no de build, porque
+   a função em `api/index.mjs` importa o `dist/app.mjs` gerado por ele: o passo
+   de instalação é o único que roda com certeza antes de a função ser montada.
+
+   A função é `.mjs`, JavaScript puro, de propósito. A Vercel compila arquivos
+   TypeScript em `/api` com as regras dela — `moduleResolution: node16`, sem
+   interop de CommonJS — ignorando o `tsconfig` do monorepo, e o build falha em
+   erros de extensão de import e de tipos do express e do pino-http. Entregando
+   JavaScript já empacotado pelo esbuild, não há o que ela compile.
 3. Em **Settings > Environment Variables**, cadastre (veja `.env.example`):
 
    ```

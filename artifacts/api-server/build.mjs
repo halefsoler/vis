@@ -15,7 +15,14 @@ async function buildAll() {
   await rm(distDir, { recursive: true, force: true });
 
   await esbuild({
-    entryPoints: [path.resolve(artifactDir, "src/index.ts")],
+    // Duas entradas. `index` sobe um servidor que escuta numa porta, usado no
+    // desenvolvimento local. `app` apenas exporta o Express, que é o formato
+    // que a função serverless consome — compilar aqui, e não na plataforma,
+    // evita depender do TypeScript dela, que aplica regras próprias.
+    entryPoints: [
+      path.resolve(artifactDir, "src/index.ts"),
+      path.resolve(artifactDir, "src/app.ts"),
+    ],
     platform: "node",
     bundle: true,
     format: "esm",
