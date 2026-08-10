@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { ShimmerInput } from "@/components/ui/shimmer-input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Video, MoreVertical, Trash2, Clock, Play, Plus, Activity, UploadCloud, MonitorPlay, Link as LinkIcon } from "lucide-react";
+import { Video, MoreVertical, Trash2, Clock, Play, Plus, Activity, UploadCloud, MonitorPlay, MousePointerClick, Link as LinkIcon } from "lucide-react";
 import { extractVideoMetadata } from "@/lib/video-metadata";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
@@ -39,7 +39,15 @@ export default function Home() {
       <main className="pl-24 pr-8 py-12 max-w-7xl mx-auto">
         <header className="mb-12 flex justify-between items-end">
           <div>
-            <h1 className="text-4xl font-light tracking-tight text-foreground mb-2">VIS <span className="text-muted-foreground text-2xl font-light">Video Interactive Studio</span></h1>
+            {/* A marca é o mesmo símbolo do menu Interactions e do ponteiro do
+                estúdio. Interagir é o que o produto faz, e o cursor é o
+                instrumento disso: um símbolo só liga as três coisas. */}
+            <div className="flex items-center gap-3 mb-2">
+              <span className="w-11 h-11 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center shrink-0">
+                <MousePointerClick className="w-6 h-6" strokeWidth={2.2} />
+              </span>
+              <h1 className="text-4xl font-light tracking-tight text-foreground">VIS <span className="text-muted-foreground text-2xl font-light">Video Interactive Studio</span></h1>
+            </div>
             <p className="text-muted-foreground text-lg">Seu espaço de trabalho interativo.</p>
           </div>
           <div className="flex items-center gap-4">

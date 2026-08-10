@@ -1,3 +1,18 @@
 <svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect width="180" height="180" rx="36" fill="#FF3C00"/>
+  <!--
+    A marca é o mesmo desenho do ícone de Interactions e do ponteiro do
+    estúdio: a seta com os raios de clique. Interagir é o que o produto faz, e
+    o cursor é o instrumento disso — usar um símbolo só liga as três coisas.
+    Os traços vêm do lucide "mouse-pointer-click", desenhado numa grade de 24.
+  -->
+  <rect width="180" height="180" rx="36" fill="#29A372"/>
+  <g transform="translate(30 30) scale(5)" stroke="#ffffff" stroke-width="2.2"
+     stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14 4.1 12 6"/>
+    <path d="m5.1 8-2.9-.8"/>
+    <path d="m6 12-1.9 2"/>
+    <path d="M7.2 2.2 8 5.1"/>
+    <!-- A seta vai preenchida: em tamanho de favicon um contorno some. -->
+    <path d="M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z" fill="#ffffff"/>
+  </g>
 </svg>

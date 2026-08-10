@@ -71,6 +71,12 @@ export function CanvasArea({ video, branding, interactions, selectedId, currentT
 
   const [scale, setScale] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  /**
+   * Tamanho de layout do canvas, sem o zoom. Serve para converter medidas em
+   * pixels — o tamanho fixo da nota de comentário, por exemplo — para as
+   * porcentagens em que os conectores são desenhados.
+   */
+  const [canvasLayout, setCanvasLayout] = useState({ width: 0, height: 0 });
   const [isPanMode, setIsPanMode] = useState(false);
   const [isSpacePressed, setIsSpacePressed] = useState(false);
 
@@ -337,6 +343,25 @@ export function CanvasArea({ video, branding, interactions, selectedId, currentT
     queryClient.invalidateQueries({ queryKey: getListCommentsQueryKey(video.id) });
 
   const placedComments = comments.filter(c => c.canvasX != null && c.canvasY != null);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const read = () => setCanvasLayout({ width: el.offsetWidth, height: el.offsetHeight });
+    read();
+    // offsetWidth ignora o transform, então o zoom não dispara — e nem precisa:
+    // a conversão abaixo já leva o `scale` em conta.
+    const observer = new ResizeObserver(read);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  /** Largura da nota de comentário (w-56) convertida para porcentagem do canvas. */
+  const commentWidthPct =
+    canvasLayout.width > 0 ? ((224 / scale) / canvasLayout.width) * 100 : 0;
+  /** Meio do cabeçalho da nota: ponto de saída estável, não depende do texto. */
+  const commentAnchorPct =
+    canvasLayout.height > 0 ? ((18 / scale) / canvasLayout.height) * 100 : 0;
 
   /** Converte um clique da tela em coordenadas do canvas (em %). */
   const pointToCanvasPercent = (clientX: number, clientY: number) => {
@@ -726,22 +751,58 @@ export function CanvasArea({ video, branding, interactions, selectedId, currentT
           preserveAspectRatio="none"
           style={{ overflow: 'visible' }}
         >
+          {/* Repetido de propósito: assim esta camada não depende de o bloco
+              de conectores dos cards estar montado para animar. */}
+          <style>{`
+            @keyframes line-flow {
+              from { stroke-dashoffset: 32; }
+              to { stroke-dashoffset: 0; }
+            }
+          `}</style>
           {placedComments.flatMap(comment =>
             (comment.interactionIds ?? []).map(interId => {
               const target = sortedInteractions.find(i => i.id === interId);
               if (!target) return null;
+
+              const noteLeft = comment.canvasX ?? 0;
+              const noteRight = noteLeft + commentWidthPct;
+              const targetCx = target.x + target.width / 2;
+              // A linha sai pelo lado da nota que aponta para o card. Saindo
+              // sempre pelo mesmo canto, ela atravessaria a própria nota.
+              const fromRight = targetCx > noteRight;
+              const x1 = fromRight ? noteRight : noteLeft;
+              const y1 = (comment.canvasY ?? 0) + commentAnchorPct;
+              // Chega na borda do card que estiver voltada para a nota, não no
+              // centro: mirar no centro faz a linha entrar por baixo do card.
+              const x2 = x1 < targetCx ? target.x : target.x + target.width;
+              const y2 = target.y + target.height / 2;
+
+              // Mesmas tangentes horizontais dos conectores entre cards, para
+              // as duas famílias de linha terem o mesmo gesto.
+              const reach = Math.max(4, Math.abs(x2 - x1) / 3);
+              const cp1x = fromRight ? x1 + reach : x1 - reach;
+              const cp2x = x2 > x1 ? x2 - reach : x2 + reach;
+              const d = `M ${x1} ${y1} C ${cp1x} ${y1} ${cp2x} ${y2} ${x2} ${y2}`;
+
               return (
-                <line
-                  key={`comment-${comment.id}-${interId}`}
-                  x1={comment.canvasX ?? 0}
-                  y1={comment.canvasY ?? 0}
-                  x2={target.x + target.width / 2}
-                  y2={target.y + target.height / 2}
-                  stroke="rgba(251, 191, 36, 0.7)"
-                  strokeWidth={1.5 / scale}
-                  strokeDasharray="3 4"
-                  vectorEffect="non-scaling-stroke"
-                />
+                <g key={`comment-${comment.id}-${interId}`}>
+                  <path
+                    d={d}
+                    fill="none"
+                    stroke="rgba(251, 191, 36, 0.3)"
+                    strokeWidth={1.5 / scale}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                  <path
+                    d={d}
+                    fill="none"
+                    stroke="rgba(251, 191, 36, 0.85)"
+                    strokeWidth={1.5 / scale}
+                    strokeDasharray="4 8"
+                    vectorEffect="non-scaling-stroke"
+                    style={{ animation: 'line-flow 1.4s linear infinite' }}
+                  />
+                </g>
               );
             }),
           )}

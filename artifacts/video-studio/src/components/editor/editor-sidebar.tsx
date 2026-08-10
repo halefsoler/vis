@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { Folder, Users, ClipboardList, MessageSquare } from "lucide-react";
+import { Home, Users, ClipboardList, MessageSquare } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Branding, Video, useListComments, getListCommentsQueryKey } from "@workspace/api-client-react";
 import { BrandingDialog } from "./branding-dialog";
@@ -25,10 +25,10 @@ export function EditorSidebar({ video, branding, onOpenComments }: EditorSidebar
       <Tooltip>
         <TooltipTrigger asChild>
           <Link href="/" className="w-10 h-10 rounded-full flex items-center justify-center transition-colors text-muted-foreground hover:bg-accent hover:text-foreground">
-            <Folder className="w-5 h-5" strokeWidth={1.5} />
+            <Home className="w-5 h-5" strokeWidth={1.5} />
           </Link>
         </TooltipTrigger>
-        <TooltipContent side="right" className="bg-popover border-border text-popover-foreground">Voltar aos Projetos</TooltipContent>
+        <TooltipContent side="right" className="bg-popover border-border text-popover-foreground">Home</TooltipContent>
       </Tooltip>
 
       <div className="w-6 h-px bg-border" />
