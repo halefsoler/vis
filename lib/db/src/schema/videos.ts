@@ -17,6 +17,9 @@ export const videosTable = pgTable("videos", {
   thumbnailUrl: text("thumbnail_url"),
   durationSec: doublePrecision("duration_sec").notNull().default(0),
   captionsUrl: text("captions_url"),
+  // "live" quando o vídeo nasceu de uma gravação da Live; "upload" no resto.
+  // Separa as duas listas na home sem precisar de outra tabela.
+  source: text("source").notNull().default("upload"),
   showInteractionMarkers: boolean("show_interaction_markers")
     .notNull()
     .default(true),

@@ -5,6 +5,7 @@
  * Interactive Video Studio API
  * OpenAPI spec version: 0.1.0
  */
+import type { VideoSource } from './videoSource';
 
 export interface Video {
   id: number;
@@ -22,5 +23,7 @@ export interface Video {
   captionsUrl?: string | null;
   /** Exibir marcadores de interações na barra de progresso do player público */
   showInteractionMarkers: boolean;
+  /** Origem do vídeo: enviado pelo usuário ou gravado na Live */
+  source: VideoSource;
   createdAt: string;
 }

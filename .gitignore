@@ -52,3 +52,4 @@ Thumbs.db
 .env
 .env.local
 .env.*.local
+artifacts/video-studio/public/ffmpeg/

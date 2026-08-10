@@ -91,6 +91,13 @@ export interface LiveSettings {
   micDeviceId: string | null;
   cameraDeviceId: string | null;
   micEnabled: boolean;
+  /** Tratamento de ruído do navegador, aplicado ao abrir o microfone. */
+  noiseSuppression: boolean;
+  /**
+   * Captura crua, em taxa alta e sem processamento de voz. Existe por causa do
+   * Bluetooth: é o processamento que prende o macOS ao perfil de chamada.
+   */
+  studioMic: boolean;
   systemAudioEnabled: boolean;
   faceShape: FaceShape;
   /** Largura do rosto sobreposto, em fração da largura do quadro. */
@@ -117,6 +124,10 @@ export const DEFAULT_SETTINGS: LiveSettings = {
   micDeviceId: null,
   cameraDeviceId: null,
   micEnabled: true,
+  noiseSuppression: true,
+  // Desligado por padrão: sem cancelamento de eco, gravar com o som saindo por
+  // caixas devolve o áudio do sistema para dentro do microfone.
+  studioMic: false,
   systemAudioEnabled: true,
   faceShape: "square",
   faceSize: 0.22,

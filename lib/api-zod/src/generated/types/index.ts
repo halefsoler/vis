@@ -53,5 +53,7 @@ export * from './uploadUrlRequest';
 export * from './uploadUrlResponse';
 export * from './video';
 export * from './videoInput';
+export * from './videoInputSource';
+export * from './videoSource';
 export * from './videoUpdate';
 export * from './workspaceSummary';

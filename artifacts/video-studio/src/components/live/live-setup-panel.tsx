@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import {
+  AudioLines,
   Camera,
   Loader2,
   Mic,
   MicOff,
   RefreshCw,
   Smartphone,
+  Waves,
   Volume2,
   VolumeX,
 } from "lucide-react";
@@ -28,6 +30,8 @@ import { ShortcutCapture } from "@/components/live/shortcut-capture";
 import { useMicLevel } from "@/lib/live/use-mic-level";
 import {
   captureCamera,
+  describeCameraError,
+  isWirelessMic,
   listDevices,
   primeDevicePermission,
   type DeviceOption,
@@ -58,7 +62,20 @@ export function LiveSetupPanel({
   // A câmera fica aberta durante a preparação para alimentar a prévia composta.
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const [cameraLoading, setCameraLoading] = useState(true);
-  const mic = useMicLevel(settings.micDeviceId, settings.micEnabled);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const mic = useMicLevel(
+    settings.micDeviceId,
+    settings.micEnabled,
+    settings.noiseSuppression,
+    settings.studioMic,
+  );
+  // Sem aparelho escolhido o padrão do sistema costuma ser o fone conectado,
+  // então o aviso vale também quando o seletor está em "padrão do sistema".
+  const micIsWireless = mics.some(
+    (d) =>
+      (settings.micDeviceId ? d.deviceId === settings.micDeviceId : d.deviceId === "default") &&
+      isWirelessMic(d.label),
+  );
 
   const patch = (changes: Partial<LiveSettings>) => onChange({ ...settings, ...changes });
 
@@ -93,9 +110,13 @@ export function LiveSetupPanel({
         }
         opened = stream;
         setCameraStream(stream);
-      } catch {
-        // Sem câmera disponível: os layouts com rosto avisam na hora de gravar.
-        if (!canceled) setCameraStream(null);
+        setCameraError(null);
+      } catch (err) {
+        if (canceled) return;
+        setCameraStream(null);
+        const isPhone =
+          cameras.find((c) => c.deviceId === settings.cameraDeviceId)?.isPhone ?? false;
+        setCameraError(describeCameraError(err, isPhone));
       } finally {
         if (!canceled) setCameraLoading(false);
       }
@@ -214,10 +235,42 @@ export function LiveSetupPanel({
                 prévia pode ficar ao lado sem aparecer na gravação.
               </li>
               <li>
+                Usando um app de câmera virtual (Camo, EpocCam): ele precisa ficar aberto, a
+                extensão de sistema precisa estar autorizada em Ajustes do Sistema,
+                Privacidade e Segurança, e o navegador precisa ser fechado por completo e
+                reaberto depois da instalação do driver.
+              </li>
+              <li>
                 Se ainda assim não aparecer, feche e reabra o navegador: ele às vezes cacheia
                 a lista de aparelhos de quando foi aberto.
               </li>
             </ul>
+
+            <div className="mt-3 pt-3 border-t border-border">
+              <p className="text-[11px] font-medium text-foreground">
+                Câmeras que o navegador está enxergando agora
+              </p>
+              {cameras.length === 0 ? (
+                <p className="text-[11px] text-amber-500 mt-1">
+                  Nenhuma. O navegador não vê câmera alguma neste momento.
+                </p>
+              ) : (
+                <ol className="mt-1 space-y-0.5 text-[11px] text-muted-foreground list-decimal pl-4">
+                  {cameras.map((d) => (
+                    <li key={d.deviceId}>
+                      {d.label}
+                      {d.isPhone && (
+                        <span className="text-primary"> — reconhecida como celular</span>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              )}
+              <p className="text-[11px] text-muted-foreground mt-1.5 leading-snug">
+                Se o aparelho que você procura não está nesta lista, o navegador ainda não o
+                detectou e o problema está fora do estúdio.
+              </p>
+            </div>
           </details>
 
           <div className="grid gap-2 sm:grid-cols-2">
@@ -225,7 +278,7 @@ export function LiveSetupPanel({
               <MicStatus mic={mic} enabled={settings.micEnabled} />
             </div>
             <div className="rounded-lg border border-border p-3 min-h-[60px] flex items-center">
-              <CameraStatus stream={cameraStream} loading={cameraLoading} />
+              <CameraStatus stream={cameraStream} loading={cameraLoading} error={cameraError} />
             </div>
           </div>
 
@@ -253,10 +306,58 @@ export function LiveSetupPanel({
               Áudio do sistema
             </Button>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant={settings.noiseSuppression ? "secondary" : "outline"}
+              size="sm"
+              className="gap-2"
+              disabled={settings.studioMic}
+              onClick={() => patch({ noiseSuppression: !settings.noiseSuppression })}
+            >
+              {settings.noiseSuppression ? (
+                <Waves className="w-4 h-4" />
+              ) : (
+                <Waves className="w-4 h-4 text-muted-foreground" />
+              )}
+              Tratamento de ruído
+            </Button>
+            <Button
+              variant={settings.studioMic ? "secondary" : "outline"}
+              size="sm"
+              className="gap-2"
+              onClick={() => patch({ studioMic: !settings.studioMic })}
+            >
+              <AudioLines
+                className={`w-4 h-4 ${settings.studioMic ? "" : "text-muted-foreground"}`}
+              />
+              Captura crua
+            </Button>
+            <span className="text-[11px] text-muted-foreground leading-snug">
+              {settings.studioMic
+                ? "Microfone sem processamento nenhum, pedindo taxa alta. Sem cancelamento de eco: use fone, não caixas."
+                : "Supressão de ruído, cancelamento de eco e ganho automático do navegador."}
+            </span>
+          </div>
+
           <p className="text-[11px] leading-snug text-amber-500/90">
             No macOS o navegador só entrega o áudio do sistema quando você compartilha uma
             aba. Compartilhando a tela inteira, só o microfone é gravado.
           </p>
+
+          {micIsWireless ? (
+            <p className="text-[11px] leading-snug text-amber-500/90">
+              Este microfone é de um fone sem fio. Fale alguns segundos e olhe a banda medida
+              logo abaixo do medidor: abaixo de 9 kHz o macOS abriu o fone no perfil de
+              chamada, e nada dentro do navegador recupera isso. A captura crua é a única
+              tentativa que existe deste lado. Se o número não subir, grave pelo microfone do
+              notebook e deixe o fone só para ouvir.
+            </p>
+          ) : (
+            <p className="text-[11px] leading-snug text-muted-foreground">
+              Fone Bluetooth como microfone faz o macOS mudar para o perfil de chamada, mono e
+              de baixa taxa. O microfone do notebook costuma soar melhor numa gravação.
+            </p>
+          )}
         </section>
 
         <section>
@@ -330,16 +431,14 @@ export function LiveSetupPanel({
           </div>
         </section>
 
-        <Button size="lg" className="gap-2" onClick={onStart} disabled={starting}>
-          {starting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
-          Escolher tela e abrir prévia
-        </Button>
-        <p className="text-[11px] text-muted-foreground -mt-4">
-          A prévia abre numa janela separada. Nada é gravado até você apertar o play.
-        </p>
       </div>
 
-      <aside className="space-y-3">
+      {/*
+        A coluna da direita fica parada: mexer num atributo à esquerda precisa
+        mostrar o efeito imediatamente, e um preview que sobe com a rolagem
+        obriga a caçar a imagem a cada ajuste.
+      */}
+      <aside className="lg:sticky lg:top-6 lg:self-start space-y-3">
         <Label className="text-xs uppercase tracking-wide text-muted-foreground">
           Como vai ficar
         </Label>
@@ -352,6 +451,19 @@ export function LiveSetupPanel({
           <strong className="text-foreground">editado</strong>, já com as trocas de layout
           aplicadas. Dos dois você cria um projeto novo direto no editor.
         </div>
+
+        <Button
+          size="lg"
+          className="w-full gap-2"
+          onClick={onStart}
+          disabled={starting}
+        >
+          {starting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
+          Escolher tela
+        </Button>
+        <p className="text-[11px] text-muted-foreground text-center">
+          Nada é gravado até você apertar o play.
+        </p>
       </aside>
     </div>
   );

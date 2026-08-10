@@ -5,6 +5,7 @@
  * Interactive Video Studio API
  * OpenAPI spec version: 0.1.0
  */
+import type { VideoInputSource } from './videoInputSource';
 
 export interface VideoInput {
   /** @minLength 1 */
@@ -15,4 +16,5 @@ export interface VideoInput {
   durationSec?: number;
   captionsUrl?: string;
   showInteractionMarkers?: boolean;
+  source?: VideoInputSource;
 }

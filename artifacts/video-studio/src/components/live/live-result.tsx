@@ -1,25 +1,45 @@
 import { useEffect, useMemo, useState } from "react";
-import { Download, RotateCcw, Scissors, Video } from "lucide-react";
+import {
+  Combine,
+  Download,
+  Layers,
+  Loader2,
+  MonitorPlay,
+  RotateCcw,
+  Scissors,
+  Video,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LiveScript, type ScriptItem } from "@/components/live/live-script";
 import { LAYOUTS, type LayoutCut } from "@/lib/live/types";
+import { joinParts } from "@/lib/live/ffmpeg";
+import { DownloadConverted } from "@/components/live/download-converted";
 
-export interface LiveTakeSummary {
+/** Um trecho gravado entre dois pontos de salvamento. */
+export interface LiveScene {
+  id: string;
+  /** Gravação com as transições de layout aplicadas. */
   edited: Blob;
+  /** Gravação bruta: tela com o rosto sempre no quadro. */
   full: Blob;
   durationSec: number;
   cuts: LayoutCut[];
 }
 
 interface LiveResultProps {
-  take: LiveTakeSummary;
+  scenes: LiveScene[];
   script: ScriptItem[];
   onScriptChange: (items: ScriptItem[]) => void;
   onDiscard: () => void;
-  onExport: (blob: Blob, title: string, durationSec: number) => void;
+  onExport: (
+    blob: Blob,
+    title: string,
+    durationSec: number,
+    source: "live" | "upload",
+  ) => void;
 }
 
 function formatClock(totalSec: number): string {
@@ -46,14 +66,20 @@ function TakeCard({
   blob,
   durationSec,
   fileName,
-  onExport,
+  baseName,
+  onSaveToLives,
+  onCreateProject,
+  canExport,
 }: {
   title: string;
   hint: string;
   blob: Blob;
   durationSec: number;
   fileName: string;
-  onExport: () => void;
+  baseName: string;
+  onSaveToLives: () => void;
+  onCreateProject: () => void;
+  canExport: boolean;
 }) {
   const url = useBlobUrl(blob);
   return (
@@ -67,17 +93,35 @@ function TakeCard({
         <p className="text-[11px] font-mono text-muted-foreground">
           {formatClock(durationSec)} · {formatSize(blob.size)} · WebM
         </p>
-        <div className="flex gap-2">
-          <Button size="sm" className="flex-1 gap-2" onClick={onExport}>
-            <Video className="w-3.5 h-3.5" />
-            Criar projeto
+        <div className="space-y-2">
+          <Button
+            size="sm"
+            className="w-full gap-2"
+            onClick={onSaveToLives}
+            disabled={!canExport}
+          >
+            <MonitorPlay className="w-3.5 h-3.5" />
+            Salvar em Lives
           </Button>
-          <Button size="sm" variant="outline" className="gap-2" asChild>
-            <a href={url} download={fileName}>
-              <Download className="w-3.5 h-3.5" />
-              Baixar
-            </a>
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="flex-1 gap-2"
+              onClick={onCreateProject}
+              disabled={!canExport}
+            >
+              <Video className="w-3.5 h-3.5" />
+              Criar interações
+            </Button>
+            <Button size="sm" variant="outline" className="gap-2" asChild>
+              <a href={url} download={fileName}>
+                <Download className="w-3.5 h-3.5" />
+                WebM
+              </a>
+            </Button>
+          </div>
+          <DownloadConverted source={blob} baseName={baseName} />
         </div>
       </div>
     </div>
@@ -85,13 +129,54 @@ function TakeCard({
 }
 
 export function LiveResult({
-  take,
+  scenes,
   script,
   onScriptChange,
   onDiscard,
   onExport,
 }: LiveResultProps) {
   const [title, setTitle] = useState("Gravação Live");
+  /** Resultado da junção das partes: só existe depois de processado. */
+  const [joined, setJoined] = useState<{ edited: Blob; full: Blob } | null>(null);
+  const [joining, setJoining] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [joinError, setJoinError] = useState<string | null>(null);
+
+  const join = async () => {
+    setJoining(true);
+    setJoinError(null);
+    setProgress(0);
+    try {
+      const edited = await joinParts(
+        scenes.map((s) => s.edited),
+        (p) => setProgress(p.ratio),
+      );
+      const full = await joinParts(
+        scenes.map((s) => s.full),
+        (p) => setProgress(p.ratio),
+      );
+      setJoined({ edited, full });
+    } catch (err) {
+      setJoinError(
+        err instanceof Error ? err.message : "Não foi possível juntar as partes.",
+      );
+    } finally {
+      setJoining(false);
+    }
+  };
+  const [selectedId, setSelectedId] = useState(scenes[0]?.id ?? "");
+
+  const selected = scenes.find((s) => s.id === selectedId) ?? scenes[0]!;
+  const totalSec = scenes.reduce((sum, s) => sum + s.durationSec, 0);
+  const sceneNumber = scenes.findIndex((s) => s.id === selected.id) + 1;
+  const sceneTitle = scenes.length > 1 ? `${title} — parte ${sceneNumber}` : title;
+  // Com mais de uma parte, salvar uma delas como "o vídeo" seria entregar
+  // material incompleto: a junção depende do passo de servidor.
+  const canExportWhole = scenes.length === 1 || joined !== null;
+
+  // Com uma parte só, a própria gravação já é o vídeo final.
+  const finalEdited = joined?.edited ?? (scenes.length === 1 ? scenes[0]!.edited : null);
+  const finalFull = joined?.full ?? (scenes.length === 1 ? scenes[0]!.full : null);
 
   return (
     <div className="space-y-6">
@@ -99,8 +184,8 @@ export function LiveResult({
         <div>
           <h1 className="text-2xl font-semibold">Gravação concluída</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            {formatClock(take.durationSec)} gravados com {take.cuts.length} troca
-            {take.cuts.length === 1 ? "" : "s"} de layout.
+            {formatClock(totalSec)} em {scenes.length} parte
+            {scenes.length === 1 ? "" : "s"}, gravadas em sequência.
           </p>
         </div>
         <Button variant="ghost" className="gap-2" onClick={onDiscard}>
@@ -114,33 +199,65 @@ export function LiveResult({
         <Input value={title} onChange={(e) => setTitle(e.target.value)} />
       </div>
 
+      {scenes.length > 1 && (
+        <div className="space-y-2">
+          <Label className="text-xs uppercase tracking-wide text-muted-foreground">
+            Partes da gravação
+          </Label>
+          <div className="flex flex-wrap gap-2">
+            {scenes.map((scene, index) => (
+              <Button
+                key={scene.id}
+                size="sm"
+                variant={scene.id === selected.id ? "default" : "outline"}
+                onClick={() => setSelectedId(scene.id)}
+                className="gap-2 font-mono text-xs"
+              >
+                <Layers className="w-3.5 h-3.5" />
+                {index + 1} · {formatClock(scene.durationSec)}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {finalEdited && finalFull ? (
       <div className="grid gap-4 md:grid-cols-2">
         <TakeCard
           title="Vídeo editado"
           hint="Com as trocas de layout aplicadas, do jeito que você conduziu."
-          blob={take.edited}
-          durationSec={take.durationSec}
+          blob={finalEdited}
+          durationSec={totalSec}
           fileName={`${title} - editado.webm`}
-          onExport={() => onExport(take.edited, title, take.durationSec)}
+          baseName={`${title} - editado`}
+          canExport={canExportWhole}
+          onSaveToLives={() => onExport(finalEdited, title, totalSec, "live")}
+          onCreateProject={() => onExport(finalEdited, title, totalSec, "upload")}
         />
         <TakeCard
           title="Vídeo completo"
           hint="Tela e rosto o tempo inteiro, sem cortes, para reaproveitar depois."
-          blob={take.full}
-          durationSec={take.durationSec}
+          blob={finalFull}
+          durationSec={totalSec}
           fileName={`${title} - completo.webm`}
-          onExport={() => onExport(take.full, `${title} (completo)`, take.durationSec)}
+          baseName={`${title} - completo`}
+          canExport={canExportWhole}
+          onSaveToLives={() => onExport(finalFull, `${title} (completo)`, totalSec, "live")}
+          onCreateProject={() =>
+            onExport(finalFull, `${title} (completo)`, totalSec, "upload")
+          }
         />
       </div>
+      ) : null}
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="rounded-lg border border-border p-3 space-y-2">
           <p className="text-xs font-medium text-muted-foreground flex items-center gap-2">
             <Scissors className="w-3.5 h-3.5" />
-            Trocas de layout
+            Trocas de layout desta cena
           </p>
           <ul className="space-y-1">
-            {take.cuts.map((cut, i) => (
+            {selected.cuts.map((cut, i) => (
               <li key={i} className="flex items-center gap-3 text-sm">
                 <span className="font-mono text-xs text-muted-foreground w-12 shrink-0">
                   {formatClock(cut.atSec)}
@@ -154,9 +271,53 @@ export function LiveResult({
         <LiveScript items={script} onChange={onScriptChange} />
       </div>
 
-      <p className="text-[11px] text-muted-foreground">
-        Os arquivos saem em WebM. A conversão para MP4 e a extração do áudio em WAV entram
-        na próxima etapa, no servidor.
+      {!canExportWhole && (
+        <div className="rounded-lg border border-primary/40 bg-primary/5 p-4 space-y-3">
+          <div>
+            <p className="text-sm font-medium">
+              Junte as {scenes.length} partes num vídeo só
+            </p>
+            <p className="text-[11px] text-muted-foreground leading-relaxed mt-1">
+              Cada pausa fechou um arquivo próprio, e é isso que permitiu regravar só a
+              última parte. A junção é feita aqui no navegador, copiando os fluxos sem
+              recodificar — rápido, e sem enviar nada para lugar nenhum.
+            </p>
+          </div>
+
+          <Button onClick={() => void join()} disabled={joining} className="gap-2">
+            {joining ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Combine className="w-4 h-4" />
+            )}
+            {joining ? "Juntando..." : "Juntar partes"}
+          </Button>
+
+          {joining && (
+            <div className="space-y-1">
+              <div className="h-1 rounded-full bg-muted overflow-hidden">
+                <div
+                  className="h-full bg-primary transition-[width]"
+                  style={{ width: `${Math.round(progress * 100)}%` }}
+                />
+              </div>
+              <p className="text-[10px] text-muted-foreground">
+                {progress > 0
+                  ? `${Math.round(progress * 100)}%`
+                  : "Carregando o conversor (só na primeira vez)..."}
+              </p>
+            </div>
+          )}
+
+          {joinError && <p className="text-[11px] text-amber-500">{joinError}</p>}
+        </div>
+      )}
+
+      <p className="text-[11px] text-muted-foreground leading-relaxed">
+        <strong className="text-foreground">Salvar em Lives</strong> guarda a gravação com o
+        nome escolhido, na pasta Lives. <strong className="text-foreground">Criar
+        interações</strong> leva o vídeo direto para o canvas. Os arquivos saem em WebM; a
+        conversão para MP4 depende do mesmo passo de processamento.
       </p>
     </div>
   );

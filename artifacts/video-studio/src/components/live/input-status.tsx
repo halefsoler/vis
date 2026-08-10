@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { AlertTriangle, Circle, Loader2, Mic, MicOff, Video, VideoOff } from "lucide-react";
 
 import type { MicLevel } from "@/lib/live/use-mic-level";
@@ -61,6 +62,40 @@ interface MicStatusProps {
 }
 
 /**
+ * Leitura da banda em palavras. O corte em 9 kHz separa o perfil de chamada do
+ * Bluetooth, que amostra a 16 kHz e portanto não passa de 8 kHz de conteúdo,
+ * de qualquer captura decente. Acima de 15 kHz já é banda cheia de estúdio.
+ */
+export function BandReading({ bandHz, bandStatus }: Pick<MicLevel, "bandHz" | "bandStatus">) {
+  if (bandHz === 0) {
+    const note =
+      bandStatus === "calibrating"
+        ? "Fique em silêncio um instante, depois fale para medir a banda"
+        : bandStatus === "quiet"
+          ? "Fale mais alto ou mais perto: o sinal está fraco demais para medir"
+          : "Fale alguns segundos para medir a banda";
+    return <span className="text-[10px] text-muted-foreground">{note}</span>;
+  }
+
+  const kHz = (bandHz / 1000).toFixed(1).replace(".", ",");
+  const verdict =
+    bandHz >= 15000
+      ? { text: "banda cheia", tone: "text-emerald-500" }
+      : bandHz >= 9000
+        ? { text: "banda média", tone: "text-muted-foreground" }
+        : { text: "perfil de chamada", tone: "text-amber-500" };
+
+  return (
+    <span
+      className={`text-[10px] ${verdict.tone}`}
+      title="Maior frequência com conteúdo medida até agora"
+    >
+      {kHz} kHz, {verdict.text}
+    </span>
+  );
+}
+
+/**
  * Medidor de volume do microfone: barras acompanhando a fala quando há sinal,
  * e um alerta quando o aparelho não abre ou está mudo há alguns segundos.
  */
@@ -120,7 +155,22 @@ export function MicStatus({ mic, enabled }: MicStatusProps) {
           Sem som há alguns segundos. Confira se o microfone não está mudo.
         </span>
       ) : (
-        <span className="text-[11px] text-muted-foreground">Captando som</span>
+        <div className="flex flex-col leading-tight">
+          <span className="text-[11px] text-muted-foreground">Captando som</span>
+          <div className="flex items-center gap-1.5">
+            <BandReading bandHz={mic.bandHz} bandStatus={mic.bandStatus} />
+            {mic.bandHz > 0 && (
+              <button
+                type="button"
+                onClick={mic.remeasure}
+                className="text-[10px] text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                title="Zera a medida para comparar outra condição"
+              >
+                medir de novo
+              </button>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );
@@ -129,10 +179,12 @@ export function MicStatus({ mic, enabled }: MicStatusProps) {
 interface CameraStatusProps {
   stream: MediaStream | null;
   loading: boolean;
+  /** Motivo da falha, quando o navegador soube explicar. */
+  error?: string | null;
 }
 
 /** Sinal de que a câmera está de fato entregando imagem. */
-export function CameraStatus({ stream, loading }: CameraStatusProps) {
+export function CameraStatus({ stream, loading, error }: CameraStatusProps) {
   if (loading) {
     return (
       <Row icon={<Loader2 className="w-3.5 h-3.5 animate-spin" />} tone="muted">
@@ -147,17 +199,46 @@ export function CameraStatus({ stream, loading }: CameraStatusProps) {
   if (!live) {
     return (
       <Row icon={<VideoOff className="w-3.5 h-3.5" />} tone="warn">
-        Câmera indisponível. Os layouts com rosto vão gravar só a tela.
+        {error ?? "Câmera indisponível. Os layouts com rosto vão gravar só a tela."}
       </Row>
     );
   }
 
   return (
-    <div className="flex items-center gap-2 text-emerald-500">
-      <Circle className="w-2.5 h-2.5 fill-current animate-pulse" />
-      <Video className="w-4 h-4" />
-      <span className="text-[11px]">Câmera ativa</span>
+    <div className="flex items-center gap-3">
+      {/*
+        Imagem crua da câmera, sem passar pelo compositor. Serve para separar
+        "a câmera não entrega imagem" de "o compositor não desenha": se aqui
+        aparece e na composição não, o problema é meu.
+      */}
+      <RawCameraThumb stream={stream} />
+      <div className="flex items-center gap-2 text-emerald-500">
+        <Circle className="w-2.5 h-2.5 fill-current animate-pulse" />
+        <Video className="w-4 h-4" />
+        <span className="text-[11px]">Câmera ativa</span>
+      </div>
     </div>
+  );
+}
+
+function RawCameraThumb({ stream }: { stream: MediaStream | null }) {
+  const ref = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.srcObject = stream;
+    void el.play().catch(() => {});
+  }, [stream]);
+
+  return (
+    <video
+      ref={ref}
+      muted
+      playsInline
+      className="w-20 h-12 rounded border border-border bg-black object-cover shrink-0"
+      title="Imagem direta da câmera, sem composição"
+    />
   );
 }
 

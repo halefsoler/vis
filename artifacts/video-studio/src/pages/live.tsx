@@ -15,6 +15,7 @@ import {
   MonitorPlay,
   Pause,
   Play,
+  RotateCcw,
   Square,
   Volume2,
   VolumeX,
@@ -36,18 +37,20 @@ import { LiveSetupPanel } from "@/components/live/live-setup-panel";
 import { LiveHud } from "@/components/live/live-hud";
 import { FaceShapePicker } from "@/components/live/face-shape-picker";
 import { LevelBars } from "@/components/live/input-status";
-import { LiveResult, type LiveTakeSummary } from "@/components/live/live-result";
+import { LiveResult, type LiveScene } from "@/components/live/live-result";
+import { SceneReview } from "@/components/live/scene-review";
 import { LiveScript, loadScript, type ScriptItem } from "@/components/live/live-script";
 import { LiveCompositor } from "@/lib/live/compositor";
 import { AudioMixer, TrackRecorder, pickMimeType } from "@/lib/live/recorder";
-import {
-  MonitorWindow,
-  type MonitorActions,
-  type MonitorState,
-} from "@/lib/live/monitor-window";
 import { useHoldShortcuts } from "@/lib/live/use-hold-shortcuts";
 import { useDevices } from "@/lib/live/use-devices";
-import { captureCamera, captureMic, captureScreen } from "@/lib/live/devices";
+import {
+  captureCamera,
+  captureMic,
+  captureScreen,
+  describeCameraError,
+  micProcessing,
+} from "@/lib/live/devices";
 import { loadSettings, saveSettings } from "@/lib/live/settings-storage";
 import {
   type FaceStyle,
@@ -62,6 +65,12 @@ import {
  */
 type Phase = "setup" | "ready" | "recording" | "done";
 
+function formatClock(totalSec: number): string {
+  const m = Math.floor(totalSec / 60);
+  const s = Math.floor(totalSec % 60);
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
 export default function LivePage() {
   const [phase, setPhase] = useState<Phase>("setup");
   const [settings, setSettings] = useState<LiveSettings>(() => loadSettings());
@@ -69,7 +78,7 @@ export default function LivePage() {
   const [cuts, setCuts] = useState<LayoutCut[]>([]);
   const [elapsed, setElapsed] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [take, setTake] = useState<LiveTakeSummary | null>(null);
+  const [scenes, setScenes] = useState<LiveScene[]>([]);
   const [starting, setStarting] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const [sourceLabel, setSourceLabel] = useState<string | null>(null);
@@ -82,6 +91,9 @@ export default function LivePage() {
   });
 
   const devices = useDevices();
+  /** Total já guardado em cenas, usado no aviso e na janela estendida. */
+  const savedSec = scenes.reduce((sum, scene) => sum + scene.durationSec, 0);
+
   const { toast } = useToast();
   const { startJob } = useUploads();
   const createVideo = useCreateVideo();
@@ -119,7 +131,6 @@ export default function LivePage() {
   const fullComp = useRef<LiveCompositor | null>(null);
   const editedRec = useRef<TrackRecorder | null>(null);
   const fullRec = useRef<TrackRecorder | null>(null);
-  const monitor = useRef(new MonitorWindow());
   const startedAt = useRef(0);
   const pausedTotal = useRef(0);
   const pausedAt = useRef(0);
@@ -159,101 +170,6 @@ export default function LivePage() {
     return () => clearInterval(id);
   }, [phase, elapsedNow]);
 
-  /** Retrato do estado que a janela estendida espelha. */
-  const monitorState = useMemo<MonitorState>(
-    () => ({
-      recording: phase === "recording",
-      paused,
-      elapsedSec: elapsed,
-      layout,
-      shortcuts: settings.shortcuts,
-      holdKey: hold.key,
-      holdProgress: hold.progress,
-      face: faceRef.current,
-      micOn: settings.micEnabled,
-      systemOn: settings.systemAudioEnabled,
-      systemAvailable: systemAudioAvailable,
-      sourceLabel,
-      script,
-      finishing,
-      micDeviceId: settings.micDeviceId,
-      cameraDeviceId: settings.cameraDeviceId,
-      mics: devices.mics,
-      cameras: devices.cameras,
-    }),
-    [
-      phase,
-      paused,
-      elapsed,
-      layout,
-      settings,
-      hold.key,
-      hold.progress,
-      systemAudioAvailable,
-      sourceLabel,
-      script,
-      finishing,
-      devices,
-    ],
-  );
-
-  const toggleMic = useCallback(() => {
-    setSettings((s) => {
-      const next = !s.micEnabled;
-      mixer.current?.setMicEnabled(next);
-      return { ...s, micEnabled: next };
-    });
-  }, []);
-
-  const toggleSystemAudio = useCallback(() => {
-    setSettings((s) => {
-      const next = !s.systemAudioEnabled;
-      mixer.current?.setSystemEnabled(next);
-      return { ...s, systemAudioEnabled: next };
-    });
-  }, []);
-
-  /** Ações que a janela estendida dispara de volta na aba principal. */
-  const monitorActions = useRef<MonitorActions>({
-    onPickLayout: (l) => commitLayout(l),
-    onFaceChange: (changes) =>
-      setSettings((s) => ({
-        ...s,
-        ...(changes.shape !== undefined ? { faceShape: changes.shape } : {}),
-        ...(changes.size !== undefined ? { faceSize: changes.size } : {}),
-        ...(changes.radius !== undefined ? { faceRadius: changes.radius } : {}),
-        ...(changes.mode !== undefined ? { faceMode: changes.mode } : {}),
-        ...(changes.side !== undefined ? { faceSide: changes.side } : {}),
-      })),
-    onToggleMic: () => toggleMic(),
-    onToggleSystemAudio: () => toggleSystemAudio(),
-    onToggleScriptItem: (id) =>
-      setScript((items) => items.map((i) => (i.id === id ? { ...i, done: !i.done } : i))),
-    onStartRecording: () => {},
-    onTogglePause: () => {},
-    onFinish: () => {},
-    onClosePreview: () => {},
-    onPickMic: () => {},
-    onPickCamera: () => {},
-  });
-  // As closures acima capturam versões antigas; renovamos a cada render.
-  monitorActions.current.onPickLayout = (l) => commitLayout(l);
-  monitorActions.current.onToggleMic = toggleMic;
-  monitorActions.current.onToggleSystemAudio = toggleSystemAudio;
-  monitorActions.current.onStartRecording = () => beginRecordingRef.current();
-  monitorActions.current.onTogglePause = () => togglePauseRef.current();
-  monitorActions.current.onFinish = () => void finishRef.current();
-  monitorActions.current.onClosePreview = () => cancelPreviewRef.current();
-  monitorActions.current.onPickMic = (id) => void switchMicRef.current(id);
-  monitorActions.current.onPickCamera = (id) => void switchCameraRef.current(id);
-
-  // A janela é DOM fora do React: espelhamos o estado a cada mudança.
-  const monitorStateRef = useRef(monitorState);
-  monitorStateRef.current = monitorState;
-  useEffect(() => {
-    monitor.current.update(monitorState);
-  }, [monitorState]);
-
   // Medidores de áudio: leitura própria, fora do estado espelhado, porque roda
   // muitas vezes por segundo e só precisa repintar as barras.
   useEffect(() => {
@@ -261,7 +177,6 @@ export default function LivePage() {
     const id = setInterval(() => {
       const current = mixer.current?.levels() ?? { mic: null, system: null };
       setLevels(current);
-      monitor.current.setLevels(current.mic, current.system);
     }, 60);
     return () => clearInterval(id);
   }, [phase]);
@@ -293,30 +208,78 @@ export default function LivePage() {
     fullComp.current = null;
     mixer.current?.close();
     mixer.current = null;
-    monitor.current.markIdle(
-      "Sem sinal. Volte ao estúdio e abra a prévia para trazer a imagem de volta para cá.",
-    );
+  }, []);
+
+  /**
+   * Fecha os gravadores e devolve a cena pronta. Não mexe em câmera, tela nem
+   * mixagem: elas continuam vivas para a próxima cena.
+   */
+  const closeScene = useCallback(async (): Promise<LiveScene | null> => {
+    const edited = editedRec.current;
+    const full = fullRec.current;
+    if (!edited || !full) return null;
+    editedRec.current = null;
+    fullRec.current = null;
+
+    const durationSec = elapsedNow();
+    const [editedBlob, fullBlob] = await Promise.all([edited.stop(), full.stop()]);
+    return {
+      id: crypto.randomUUID(),
+      edited: editedBlob,
+      full: fullBlob,
+      durationSec,
+      cuts,
+    };
+  }, [cuts, elapsedNow]);
+
+  /**
+   * Pausa que vira ponto de salvamento: o que foi gravado até aqui fica
+   * guardado como cena, e a próxima gravação começa do zero. Errar a cena
+   * seguinte deixa de custar a gravação inteira.
+   */
+  const pauseAndSaveScene = useCallback(async () => {
+    if (finishing) return;
+    setFinishing(true);
+    try {
+      const scene = await closeScene();
+      if (scene) setScenes((prev) => [...prev, scene]);
+      startedAt.current = 0;
+      setElapsed(0);
+      setPaused(false);
+      // Volta ao ensaio: imagem no ar, nada sendo gravado.
+      setPhase("ready");
+    } catch {
+      toast({ variant: "destructive", description: "Falha ao salvar a cena." });
+    } finally {
+      setFinishing(false);
+    }
+  }, [closeScene, finishing, toast]);
+
+  /** Descarta a última cena salva e grava de novo só ela. */
+  const reRecordLastScene = useCallback(() => {
+    setScenes((prev) => prev.slice(0, -1));
   }, []);
 
   const finish = useCallback(async () => {
-    if (!editedRec.current || !fullRec.current || finishing) return;
+    if (finishing) return;
     setFinishing(true);
-    const durationSec = elapsedNow();
-    const edited = editedRec.current;
-    const full = fullRec.current;
-    editedRec.current = null;
-    fullRec.current = null;
     try {
-      const [editedBlob, fullBlob] = await Promise.all([edited.stop(), full.stop()]);
+      // Encerrar durante uma gravação fecha a cena em curso antes de sair.
+      const scene = await closeScene();
+      const all = scene ? [...scenes, scene] : scenes;
+      if (all.length === 0) {
+        toast({ description: "Nenhuma cena gravada." });
+        return;
+      }
       releaseAll();
-      setTake({ edited: editedBlob, full: fullBlob, durationSec, cuts });
+      setScenes(all);
       setPhase("done");
     } catch {
       toast({ variant: "destructive", description: "Falha ao finalizar a gravação." });
     } finally {
       setFinishing(false);
     }
-  }, [cuts, elapsedNow, finishing, releaseAll, toast]);
+  }, [closeScene, finishing, releaseAll, scenes, toast]);
 
   // Solta câmera, microfone e compartilhamento ao sair da página.
   useEffect(() => releaseAll, [releaseAll]);
@@ -337,7 +300,7 @@ export default function LivePage() {
       const camera = await captureCamera(settings.cameraDeviceId);
       cameraStream.current = camera;
 
-      const mic = await captureMic(settings.micDeviceId);
+      const mic = await captureMic(settings.micDeviceId, micProcessing(settings));
       micStream.current = mic;
 
       const audio = new AudioMixer();
@@ -366,17 +329,6 @@ export default function LivePage() {
       }
       editedComp.current = edited;
       fullComp.current = full;
-
-      if (!monitor.current.open(
-          edited.captureStream(),
-          monitorStateRef.current,
-          monitorActions.current,
-        )) {
-        toast({
-          description:
-            "O navegador bloqueou a janela da prévia. Libere pop-ups para este site e use Reabrir prévia.",
-        });
-      }
 
       setPhase("ready");
     } catch (err) {
@@ -432,26 +384,12 @@ export default function LivePage() {
     setPhase("setup");
   };
 
-  const togglePause = () => {
-    if (paused) {
-      pausedTotal.current += performance.now() - pausedAt.current;
-      pausedAt.current = 0;
-      editedRec.current?.resume();
-      fullRec.current?.resume();
-      setPaused(false);
-    } else {
-      pausedAt.current = performance.now();
-      editedRec.current?.pause();
-      fullRec.current?.pause();
-      setPaused(true);
-    }
-  };
-
   /**
    * Troca a câmera sem parar nada: o compositor lê o elemento de vídeo a cada
    * quadro, então basta apontá-lo para o novo stream.
    */
   const switchCamera = async (deviceId: string | null) => {
+    const previous = settings.cameraDeviceId;
     setSettings((s) => ({ ...s, cameraDeviceId: deviceId }));
     if (phaseRef.current === "setup") return;
     try {
@@ -460,8 +398,12 @@ export default function LivePage() {
       cameraStream.current = stream;
       editedComp.current?.setFaceStream(stream);
       fullComp.current?.setFaceStream(stream);
-    } catch {
-      toast({ variant: "destructive", description: "Não foi possível abrir esta câmera." });
+    } catch (err) {
+      // Volta para o aparelho anterior: manter a escolha quebrada no seletor
+      // daria a impressão de que a câmera nova está no ar quando não está.
+      setSettings((s) => ({ ...s, cameraDeviceId: previous }));
+      const isPhone = devices.cameras.find((c) => c.deviceId === deviceId)?.isPhone ?? false;
+      toast({ variant: "destructive", description: describeCameraError(err, isPhone) });
     }
   };
 
@@ -473,7 +415,7 @@ export default function LivePage() {
     setSettings((s) => ({ ...s, micDeviceId: deviceId }));
     if (phaseRef.current === "setup") return;
     try {
-      const stream = await captureMic(deviceId);
+      const stream = await captureMic(deviceId, micProcessing(settings));
       micStream.current?.getTracks().forEach((t) => t.stop());
       micStream.current = stream;
       mixer.current?.setMicStream(stream, settings.micEnabled);
@@ -482,21 +424,29 @@ export default function LivePage() {
     }
   };
 
-  // A janela estendida guarda as ações numa ref; estas espelham sempre a
-  // versão atual das funções, que mudam a cada render.
-  const beginRecordingRef = useRef(() => {});
-  const togglePauseRef = useRef(() => {});
-  const cancelPreviewRef = useRef(() => {});
-  const switchMicRef = useRef<(id: string | null) => Promise<void> | void>(() => {});
-  const switchCameraRef = useRef<(id: string | null) => Promise<void> | void>(() => {});
-  beginRecordingRef.current = beginRecording;
-  togglePauseRef.current = togglePause;
-  cancelPreviewRef.current = cancelPreview;
-  switchMicRef.current = switchMic;
-  switchCameraRef.current = switchCamera;
+  const toggleMic = () => {
+    setSettings((s) => {
+      const next = !s.micEnabled;
+      mixer.current?.setMicEnabled(next);
+      return { ...s, micEnabled: next };
+    });
+  };
+
+  const toggleSystemAudio = () => {
+    setSettings((s) => {
+      const next = !s.systemAudioEnabled;
+      mixer.current?.setSystemEnabled(next);
+      return { ...s, systemAudioEnabled: next };
+    });
+  };
 
   /** Manda a gravação para a fila de upload e abre o editor quando terminar. */
-  const exportAsProject = (blob: Blob, title: string, durationSec: number) => {
+  const exportAsProject = (
+    blob: Blob,
+    title: string,
+    durationSec: number,
+    source: "live" | "upload",
+  ) => {
     startJob(title, async ({ setStep, setProgress, signal }) => {
       setStep("Enviando gravação...");
       setProgress(0);
@@ -510,18 +460,23 @@ export default function LivePage() {
       const vid = await createVideo.mutateAsync({
         // A duração vem do relógio da gravação: o WebM do MediaRecorder não
         // traz duração confiável nos metadados.
-        data: { title, videoUrl, durationSec: Math.round(durationSec) },
+        data: { title, videoUrl, durationSec: Math.round(durationSec), source },
       });
       queryClient.invalidateQueries({ queryKey: getListVideosQueryKey() });
       queryClient.invalidateQueries({ queryKey: getGetSummaryQueryKey() });
-      toast({ description: `Projeto "${title}" pronto para receber interações.` });
-      return `/editor/${vid.id}`;
+      toast({
+        description:
+          source === "live"
+            ? `"${title}" salvo em Lives.`
+            : `Projeto "${title}" pronto para receber interações.`,
+      });
+      return source === "live" ? "/lives" : `/editor/${vid.id}`;
     });
     toast({ description: "Envio em segundo plano. Você pode continuar usando o estúdio." });
   };
 
   const discard = () => {
-    setTake(null);
+    setScenes([]);
     setCuts([]);
     setElapsed(0);
     setPaused(false);
@@ -563,12 +518,25 @@ export default function LivePage() {
           <div className="space-y-4">
             {phase === "ready" ? (
               <div className="rounded-xl border border-dashed border-border bg-muted/30 px-4 py-3">
-                <p className="text-sm font-medium">Prévia aberta. Nada está sendo gravado.</p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Arraste a janela da prévia para o segundo monitor, teste as trocas de
-                  layout e a forma do rosto. Quando estiver do jeito que você quer, aperte
-                  o play.
-                </p>
+                {scenes.length === 0 ? (
+                  <>
+                    <p className="text-sm font-medium">Prévia aberta. Nada está sendo gravado.</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Teste as trocas de layout e a forma do rosto. Quando estiver do jeito
+                      que você quer, aperte o play.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-sm font-medium">
+                      {scenes.length} cena{scenes.length === 1 ? "" : "s"} salva
+                      {scenes.length === 1 ? "" : "s"} · {formatClock(savedSec)} gravados
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Grave a próxima cena, ou regrave a última sem perder as anteriores.
+                    </p>
+                  </>
+                )}
               </div>
             ) : null}
 
@@ -619,8 +587,29 @@ export default function LivePage() {
                     <>
                       <Button onClick={beginRecording} className="gap-2">
                         <Play className="w-4 h-4" />
-                        Gravar
+                        {scenes.length === 0 ? "Gravar" : "Gravar próxima cena"}
                       </Button>
+                      {scenes.length > 0 && (
+                        <>
+                          <Button
+                            onClick={reRecordLastScene}
+                            variant="outline"
+                            className="gap-2"
+                          >
+                            <RotateCcw className="w-4 h-4" />
+                            Regravar a última
+                          </Button>
+                          <Button
+                            onClick={() => void finish()}
+                            variant="destructive"
+                            className="gap-2"
+                            disabled={finishing}
+                          >
+                            <Square className="w-4 h-4" />
+                            Finalizar
+                          </Button>
+                        </>
+                      )}
                       <Button onClick={cancelPreview} variant="outline" className="gap-2">
                         <X className="w-4 h-4" />
                         Fechar prévia
@@ -628,9 +617,15 @@ export default function LivePage() {
                     </>
                   ) : (
                     <>
-                      <Button onClick={togglePause} variant="outline" className="gap-2">
-                        {paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
-                        {paused ? "Retomar" : "Pausar"}
+                      <Button
+                        onClick={() => void pauseAndSaveScene()}
+                        variant="outline"
+                        className="gap-2"
+                        disabled={finishing}
+                        title="Guarda o que foi gravado até aqui como uma cena"
+                      >
+                        <Pause className="w-4 h-4" />
+                        Pausar e salvar cena
                       </Button>
                       <Button
                         onClick={() => void finish()}
@@ -647,27 +642,19 @@ export default function LivePage() {
                       </Button>
                     </>
                   )}
-                  <Button
-                    variant="ghost"
-                    className="gap-2"
-                    onClick={() => {
-                      const comp = editedComp.current;
-                      if (comp) {
-                        monitor.current.open(
-                          comp.captureStream(),
-                          monitorStateRef.current,
-                          monitorActions.current,
-                        );
-                      }
-                    }}
-                  >
-                    <MonitorPlay className="w-4 h-4" />
-                    Reabrir prévia
-                  </Button>
                 </div>
               </div>
 
               <aside className="space-y-4">
+                {phase === "ready" && scenes.length > 0 && (
+                  <SceneReview
+                    scene={scenes[scenes.length - 1]!}
+                    index={scenes.length}
+                    total={scenes.length}
+                    onReRecord={reRecordLastScene}
+                  />
+                )}
+
                 <FaceShapePicker
                   compact
                   settings={settings}
@@ -759,15 +746,17 @@ export default function LivePage() {
                   )}
                 </div>
 
-                <LiveScript items={script} onChange={setScript} readOnly />
+                {/* Editável também aqui: o roteiro muda de ideia durante a
+                    gravação, e os atalhos já ignoram digitação em campos. */}
+                <LiveScript items={script} onChange={setScript} />
               </aside>
             </div>
           </div>
         )}
 
-        {phase === "done" && take && (
+        {phase === "done" && scenes.length > 0 && (
           <LiveResult
-            take={take}
+            scenes={scenes}
             script={script}
             onScriptChange={setScript}
             onDiscard={discard}

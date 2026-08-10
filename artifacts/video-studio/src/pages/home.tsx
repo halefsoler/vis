@@ -27,9 +27,10 @@ import { ptBR } from "date-fns/locale";
 
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ProfileDialog } from "@/components/editor/profile-dialog";
+import { PlaylistsSection } from "@/components/playlists/playlists-section";
+import { CreateVideoDialog } from "@/components/create-video-dialog";
 
 // hint: Logic changed on both sides. Requires understanding intent of each change.
-import { PlaylistsSection } from "@/components/playlists/playlists-section";
 export default function Home() {
   return (
     <div className="min-h-screen bg-background text-foreground dotted-bg font-sans selection:bg-primary/30">
@@ -44,25 +45,79 @@ export default function Home() {
           <div className="flex items-center gap-4">
             <ProfileDialog triggerClassName="w-9 h-9 rounded-full flex items-center justify-center transition-colors text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer" />
             <ThemeToggle />
-            <Link href="/live">
-              <Button variant="outline" className="rounded-full px-5 gap-2">
-                <MonitorPlay className="w-4 h-4" /> Live
-              </Button>
-            </Link>
-            <CreateVideoDialog />
           </div>
         </header>
 
         <WorkspaceSummary />
-        
-        <div className="mt-16">
-          <h2 className="text-2xl font-light text-foreground mb-6">Projetos Recentes</h2>
+
+        <Section title="Interações Recentes" href="/" >
           <VideosList />
-        </div>
+        </Section>
+
+        <RecentLives />
 
         <PlaylistsSection />
+
       </main>
     </div>
+  );
+}
+
+/** Bloco de seção da home, com título e link para a página cheia. */
+function Section({
+  title,
+  href,
+  children,
+}: {
+  title: string;
+  href: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="mt-16">
+      <div className="flex items-end justify-between mb-6">
+        <h2 className="text-2xl font-light text-foreground">{title}</h2>
+        <Link href={href} className="text-sm text-muted-foreground hover:text-foreground">
+          Ver tudo
+        </Link>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Só aparece quando existe gravação: seção vazia na home é ruído. */
+function RecentLives() {
+  const { data: all } = useListVideos();
+  const lives = Array.isArray(all) ? all.filter((v) => v.source === "live") : [];
+  if (lives.length === 0) return null;
+
+  return (
+    <Section title="Lives Recentes" href="/lives">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {lives.slice(0, 3).map((video) => (
+          <Link
+            key={video.id}
+            href={`/editor/${video.id}`}
+            className="group rounded-2xl border border-border overflow-hidden bg-card/60 backdrop-blur hover:border-primary/50 transition-colors"
+          >
+            <div className="aspect-video bg-muted flex items-center justify-center">
+              {video.thumbnailUrl ? (
+                <img src={video.thumbnailUrl} alt="" className="w-full h-full object-cover" />
+              ) : (
+                <MonitorPlay className="w-10 h-10 text-muted-foreground/50" />
+              )}
+            </div>
+            <div className="p-4">
+              <h3 className="font-medium truncate">{video.title}</h3>
+              <p className="text-xs text-muted-foreground mt-1">
+                {format(new Date(video.createdAt), "d 'de' MMM", { locale: ptBR })}
+              </p>
+            </div>
+          </Link>
+        ))}
+      </div>
+    </Section>
   );
 }
 
@@ -116,7 +171,9 @@ function WorkspaceSummary() {
 }
 
 function VideosList() {
-  const { data: videos, isLoading } = useListVideos();
+  const { data: all, isLoading } = useListVideos();
+  // Gravações da Live moram em /lives; aqui ficam só os vídeos de interação.
+  const videos = Array.isArray(all) ? all.filter((v) => v.source !== "live") : all;
   const deleteVideo = useDeleteVideo();
   const confirm = useConfirm();
   const queryClient = useQueryClient();
@@ -207,214 +264,5 @@ function VideosList() {
         </Card>
       ))}
     </div>
-  );
-}
-
-function CreateVideoDialog() {
-  const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<"upload" | "url">("upload");
-  const [url, setUrl] = useState("");
-  const [title, setTitle] = useState("Novo Projeto Interativo");
-  const [file, setFile] = useState<File | null>(null);
-  const [status, setStatus] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const createVideo = useCreateVideo();
-  const { startJob } = useUploads();
-  const queryClient = useQueryClient();
-  const { toast } = useToast();
-  const [, setLocation] = useLocation();
-
-  const resetState = () => {
-    setFile(null);
-    setStatus(null);
-    setBusy(false);
-    setUrl("");
-  };
-
-  const createProject = async (videoUrl: string, durationSec: number, thumbnailUrl?: string) => {
-    const vid = await createVideo.mutateAsync({
-      data: { title, videoUrl, durationSec, ...(thumbnailUrl ? { thumbnailUrl } : {}) },
-    });
-    toast({ description: "Projeto criado." });
-    setOpen(false);
-    resetState();
-    queryClient.invalidateQueries({ queryKey: getListVideosQueryKey() });
-    queryClient.invalidateQueries({ queryKey: getGetSummaryQueryKey() });
-    setLocation(`/editor/${vid.id}`);
-  };
-
-  const handleCreate = async () => {
-    if (!title) return;
-    setBusy(true);
-    try {
-      if (mode === "upload") {
-        if (!file) return;
-        // Vídeo é grande: o envio vai para a fila em segundo plano e o diálogo
-        // fecha na hora, liberando a plataforma para o usuário.
-        const projectTitle = title;
-        const selected = file;
-        startJob(projectTitle, async ({ setStep, setProgress, signal }) => {
-          setStep("Lendo duração e gerando miniatura...");
-          const objectUrl = URL.createObjectURL(selected);
-          let meta;
-          try {
-            meta = await extractVideoMetadata(objectUrl);
-          } finally {
-            URL.revokeObjectURL(objectUrl);
-          }
-
-          setStep("Enviando vídeo...");
-          setProgress(0);
-          const videoUrl = await uploadBlob(
-            selected,
-            selected.name,
-            selected.type || "video/mp4",
-            { signal, onProgress: setProgress },
-          );
-
-          let thumbnailUrl: string | undefined;
-          if (meta.thumbnailBlob) {
-            setStep("Enviando miniatura...");
-            setProgress(undefined);
-            thumbnailUrl = await uploadBlob(
-              meta.thumbnailBlob,
-              "thumbnail.jpg",
-              "image/jpeg",
-              { signal },
-            );
-          }
-
-          setStep("Criando projeto...");
-          const vid = await createVideo.mutateAsync({
-            data: {
-              title: projectTitle,
-              videoUrl,
-              durationSec: Math.round(meta.durationSec),
-              ...(thumbnailUrl ? { thumbnailUrl } : {}),
-            },
-          });
-          queryClient.invalidateQueries({ queryKey: getListVideosQueryKey() });
-          queryClient.invalidateQueries({ queryKey: getGetSummaryQueryKey() });
-          toast({ description: `Projeto "${projectTitle}" pronto.` });
-          return `/editor/${vid.id}`;
-        });
-        setOpen(false);
-        resetState();
-      } else {
-        if (!url) return;
-        setStatus("Lendo metadados do vídeo...");
-        let durationSec = 0;
-        let thumbnailUrl: string | undefined;
-        try {
-          const meta = await extractVideoMetadata(url);
-          durationSec = Math.round(meta.durationSec);
-          if (meta.thumbnailBlob) {
-            thumbnailUrl = await uploadBlob(meta.thumbnailBlob, "thumbnail.jpg", "image/jpeg");
-          }
-        } catch {
-          // URL may not allow metadata reads (CORS); create anyway.
-        }
-        setStatus("Criando projeto...");
-        await createProject(url, durationSec, thumbnailUrl);
-      }
-    } catch (err) {
-      toast({
-        variant: "destructive",
-        description: err instanceof Error ? err.message : "Erro ao criar projeto.",
-      });
-    } finally {
-      setBusy(false);
-      setStatus(null);
-    }
-  };
-
-  const canSubmit = !!title && (mode === "upload" ? !!file : !!url) && !busy;
-
-  return (
-    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) resetState(); }}>
-      <DialogTrigger asChild>
-        <Button className="rounded-full shadow-lg shadow-primary/20 px-6">
-          <Plus className="w-4 h-4 mr-2" /> Criar Projeto
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="bg-card border-border text-foreground sm:max-w-[425px]">
-        <DialogHeader>
-          <DialogTitle className="text-xl font-light">Novo Projeto de Vídeo</DialogTitle>
-        </DialogHeader>
-        <div className="grid gap-4 py-4">
-          <div className="space-y-2">
-            <label className="text-sm text-muted-foreground">Título do Projeto</label>
-            <ShimmerInput 
-              value={title} 
-              placeholder="Ex: Novo Projeto Interativo"
-              onChange={e => setTitle(e.target.value)} 
-              className="bg-muted border-border focus-visible:border-primary text-foreground"
-            />
-          </div>
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              variant={mode === "upload" ? "default" : "ghost"}
-              size="sm"
-              className={mode === "upload" ? "" : "text-muted-foreground hover:bg-accent"}
-              onClick={() => setMode("upload")}
-            >
-              <UploadCloud className="w-4 h-4 mr-2" /> Enviar arquivo
-            </Button>
-            <Button
-              type="button"
-              variant={mode === "url" ? "default" : "ghost"}
-              size="sm"
-              className={mode === "url" ? "" : "text-muted-foreground hover:bg-accent"}
-              onClick={() => setMode("url")}
-            >
-              <LinkIcon className="w-4 h-4 mr-2" /> Usar URL
-            </Button>
-          </div>
-          {mode === "upload" ? (
-            <div className="space-y-2">
-              <label className="text-sm text-muted-foreground">Arquivo de Vídeo</label>
-              <label className="flex flex-col items-center justify-center gap-2 border border-dashed border-border rounded-xl px-4 py-6 cursor-pointer hover:border-primary/50 hover:bg-accent/50 transition-colors">
-                <UploadCloud className="w-6 h-6 text-muted-foreground/50" />
-                <span className="text-sm text-muted-foreground text-center break-all">
-                  {file ? file.name : "Clique para escolher um vídeo (MP4, WebM...)"}
-                </span>
-                {file && (
-                  <span className="text-xs text-muted-foreground">
-                    {(file.size / (1024 * 1024)).toFixed(1)} MB
-                  </span>
-                )}
-                <input
-                  type="file"
-                  accept="video/*"
-                  className="hidden"
-                  onChange={e => setFile(e.target.files?.[0] ?? null)}
-                  disabled={busy}
-                />
-              </label>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <label className="text-sm text-muted-foreground">URL do Vídeo (MP4)</label>
-              <ShimmerInput 
-                value={url} 
-                onChange={e => setUrl(e.target.value)} 
-                placeholder="https://exemplo.com/video.mp4"
-                className="bg-muted border-border focus-visible:border-primary text-foreground"
-              />
-            </div>
-          )}
-          {status && (
-            <p className="text-sm text-primary animate-pulse">{status}</p>
-          )}
-        </div>
-        <DialogFooter>
-          <Button variant="ghost" onClick={() => setOpen(false)} disabled={busy} className="hover:bg-accent">Cancelar</Button>
-          <Button onClick={handleCreate} disabled={!canSubmit} className="bg-primary text-primary-foreground">
-            {busy ? "Processando..." : "Criar Projeto"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

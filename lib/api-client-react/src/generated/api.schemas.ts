@@ -13,6 +13,17 @@ export interface ErrorMessage {
   error: string;
 }
 
+/**
+ * Origem do vídeo: enviado pelo usuário ou gravado na Live
+ */
+export type VideoSource = typeof VideoSource[keyof typeof VideoSource];
+
+
+export const VideoSource = {
+  upload: 'upload',
+  live: 'live',
+} as const;
+
 export interface Video {
   id: number;
   title: string;
@@ -29,8 +40,18 @@ export interface Video {
   captionsUrl?: string | null;
   /** Exibir marcadores de interações na barra de progresso do player público */
   showInteractionMarkers: boolean;
+  /** Origem do vídeo: enviado pelo usuário ou gravado na Live */
+  source: VideoSource;
   createdAt: string;
 }
+
+export type VideoInputSource = typeof VideoInputSource[keyof typeof VideoInputSource];
+
+
+export const VideoInputSource = {
+  upload: 'upload',
+  live: 'live',
+} as const;
 
 export interface VideoInput {
   /** @minLength 1 */
@@ -41,6 +62,7 @@ export interface VideoInput {
   durationSec?: number;
   captionsUrl?: string;
   showInteractionMarkers?: boolean;
+  source?: VideoInputSource;
 }
 
 export interface VideoUpdate {

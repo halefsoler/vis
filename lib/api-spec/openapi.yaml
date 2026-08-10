@@ -806,7 +806,7 @@ components:
         error: { type: string }
     Video:
       type: object
-      required: [id, title, videoUrl, durationSec, showInteractionMarkers, createdAt]
+      required: [id, title, videoUrl, durationSec, showInteractionMarkers, source, createdAt]
       properties:
         id: { type: integer }
         title: { type: string }
@@ -816,6 +816,7 @@ components:
         durationSec: { type: number }
         captionsUrl: { type: ["string", "null"], description: "URL do arquivo de legendas (.vtt)" }
         showInteractionMarkers: { type: boolean, description: "Exibir marcadores de interações na barra de progresso do player público" }
+        source: { type: string, enum: [upload, live], description: "Origem do vídeo: enviado pelo usuário ou gravado na Live" }
         createdAt: { type: string }
     VideoInput:
       type: object
@@ -828,6 +829,7 @@ components:
         durationSec: { type: number }
         captionsUrl: { type: string }
         showInteractionMarkers: { type: boolean }
+        source: { type: string, enum: [upload, live] }
     VideoUpdate:
       type: object
       properties:

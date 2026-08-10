@@ -16,6 +16,9 @@ import LeadsPage from '@/pages/leads';
 import Watch from '@/pages/watch';
 import PlaylistPage from '@/pages/playlist';
 import LivePage from '@/pages/live';
+import LivesPage from '@/pages/lives';
+import InteractionsPage from '@/pages/interactions';
+import PlaylistsPage from '@/pages/playlists';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -32,6 +35,9 @@ function Router() {
       <Switch>
         <Route path="/" component={Home} />
         <Route path="/live" component={LivePage} />
+        <Route path="/interactions" component={InteractionsPage} />
+        <Route path="/lives" component={LivesPage} />
+        <Route path="/playlists" component={PlaylistsPage} />
         <Route path="/editor/:id/leads" component={LeadsPage} />
         <Route path="/editor/:id" component={Editor} />
         <Route path="/watch/:id" component={Watch} />

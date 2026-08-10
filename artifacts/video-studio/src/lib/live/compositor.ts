@@ -168,12 +168,15 @@ export class LiveCompositor {
   readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly options: CompositorOptions;
+  private readonly hidden: HTMLDivElement;
   private readonly screenVideo: HTMLVideoElement;
   private readonly faceVideo: HTMLVideoElement;
   private stopTicker: (() => void) | null = null;
 
   constructor(options: CompositorOptions) {
     this.options = options;
+    this.hidden = document.createElement("div");
+    document.body.append(this.hidden);
     this.canvas = document.createElement("canvas");
     this.canvas.width = options.width ?? OUTPUT_WIDTH;
     this.canvas.height = options.height ?? OUTPUT_HEIGHT;
@@ -181,16 +184,30 @@ export class LiveCompositor {
     const ctx = this.canvas.getContext("2d", { alpha: false });
     if (!ctx) throw new Error("Canvas 2D indisponível neste navegador.");
     this.ctx = ctx;
+    // Câmeras de celular costumam entregar 720p, e o rosto pode ocupar o quadro
+    // inteiro em 1080p. A interpolação de melhor qualidade suaviza essa
+    // ampliação em vez de deixá-la serrilhada.
+    this.ctx.imageSmoothingEnabled = true;
+    this.ctx.imageSmoothingQuality = "high";
 
     this.screenVideo = this.makeVideo();
     this.faceVideo = this.makeVideo();
   }
 
+  /**
+   * O elemento precisa estar no documento para o Chrome decodificar quadros de
+   * forma confiável. Fora dele, o navegador pode tratar o vídeo como invisível
+   * e nunca produzir imagem — o compositor então desenha um retângulo vazio.
+   * Fica escondido num canto, sem ocupar espaço nem aparecer para o usuário.
+   */
   private makeVideo(): HTMLVideoElement {
     const el = document.createElement("video");
     el.muted = true;
     el.playsInline = true;
     el.autoplay = true;
+    el.style.cssText =
+      "position:fixed;left:-10000px;top:0;width:2px;height:2px;opacity:0;pointer-events:none";
+    this.hidden.append(el);
     return el;
   }
 
@@ -214,6 +231,10 @@ export class LiveCompositor {
   stop(): void {
     this.stopTicker?.();
     this.stopTicker = null;
+    // Solta os elementos escondidos junto com o compositor.
+    this.screenVideo.srcObject = null;
+    this.faceVideo.srcObject = null;
+    this.hidden.remove();
   }
 
   /** Stream do quadro composto, pronto para o MediaRecorder ou para um preview. */
@@ -225,6 +246,32 @@ export class LiveCompositor {
     if (!video.videoWidth) return;
     const { sx, sy, sw, sh } = coverRect(video.videoWidth, video.videoHeight, w, h);
     this.ctx.drawImage(video, sx, sy, sw, sh, x, y, w, h);
+  }
+
+  /**
+   * Rosto, ou o motivo de ele não estar aí. Um retângulo preto silencioso faz
+   * o usuário achar que o layout quebrou, quando o que faltou foi a câmera.
+   */
+  private drawFace(rect: Rect): void {
+    if (this.faceVideo.videoWidth) {
+      this.drawCover(this.faceVideo, rect);
+      return;
+    }
+
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.fillStyle = "#18181b";
+    ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+    ctx.fillStyle = "#71717a";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `${Math.round(Math.min(rect.w, rect.h) * 0.07)}px ui-sans-serif, system-ui, sans-serif`;
+    ctx.fillText(
+      this.faceVideo.srcObject ? "aguardando a câmera" : "sem câmera",
+      rect.x + rect.w / 2,
+      rect.y + rect.h / 2,
+    );
+    ctx.restore();
   }
 
   /**
@@ -293,17 +340,19 @@ export class LiveCompositor {
     }
 
     if (layout === "face") {
-      this.drawCover(this.faceVideo, full);
+      this.drawFace(full);
       return;
     }
 
-    const hasFace = layout === "screen-face" && this.faceVideo.videoWidth > 0;
+    const hasFace =
+      layout === "screen-face" &&
+      (this.faceVideo.videoWidth > 0 || this.faceVideo.srcObject !== null);
     const isSplit = hasFace && face.shape === "portrait" && face.mode === "split";
 
     if (isSplit) {
       const { faceRect, screenRect } = splitBoxes(face, width, height);
       this.drawScreen(screenRect);
-      this.drawCover(this.faceVideo, faceRect);
+      this.drawFace(faceRect);
       return;
     }
 
@@ -315,7 +364,7 @@ export class LiveCompositor {
     this.ctx.save();
     facePath(this.ctx, face, box);
     this.ctx.clip();
-    this.drawCover(this.faceVideo, box);
+    this.drawFace(box);
     this.ctx.restore();
 
     // Contorno sutil para o rosto não se perder em fundos claros da tela.

@@ -29,6 +29,7 @@ export const ListVideosResponseItem = zod.object({
   "durationSec": zod.number(),
   "captionsUrl": zod.string().nullish().describe('URL do arquivo de legendas (.vtt)'),
   "showInteractionMarkers": zod.boolean().describe('Exibir marcadores de interações na barra de progresso do player público'),
+  "source": zod.enum(['upload', 'live']).describe('Origem do vídeo: enviado pelo usuário ou gravado na Live'),
   "createdAt": zod.string()
 })
 export const ListVideosResponse = zod.array(ListVideosResponseItem)
@@ -47,7 +48,8 @@ export const CreateVideoBody = zod.object({
   "thumbnailUrl": zod.string().optional(),
   "durationSec": zod.number().optional(),
   "captionsUrl": zod.string().optional(),
-  "showInteractionMarkers": zod.boolean().optional()
+  "showInteractionMarkers": zod.boolean().optional(),
+  "source": zod.enum(['upload', 'live']).optional()
 })
 
 export const CreateVideoResponse = zod.object({
@@ -59,6 +61,7 @@ export const CreateVideoResponse = zod.object({
   "durationSec": zod.number(),
   "captionsUrl": zod.string().nullish().describe('URL do arquivo de legendas (.vtt)'),
   "showInteractionMarkers": zod.boolean().describe('Exibir marcadores de interações na barra de progresso do player público'),
+  "source": zod.enum(['upload', 'live']).describe('Origem do vídeo: enviado pelo usuário ou gravado na Live'),
   "createdAt": zod.string()
 })
 
@@ -79,6 +82,7 @@ export const GetVideoResponse = zod.object({
   "durationSec": zod.number(),
   "captionsUrl": zod.string().nullish().describe('URL do arquivo de legendas (.vtt)'),
   "showInteractionMarkers": zod.boolean().describe('Exibir marcadores de interações na barra de progresso do player público'),
+  "source": zod.enum(['upload', 'live']).describe('Origem do vídeo: enviado pelo usuário ou gravado na Live'),
   "createdAt": zod.string()
 })
 
@@ -112,6 +116,7 @@ export const UpdateVideoResponse = zod.object({
   "durationSec": zod.number(),
   "captionsUrl": zod.string().nullish().describe('URL do arquivo de legendas (.vtt)'),
   "showInteractionMarkers": zod.boolean().describe('Exibir marcadores de interações na barra de progresso do player público'),
+  "source": zod.enum(['upload', 'live']).describe('Origem do vídeo: enviado pelo usuário ou gravado na Live'),
   "createdAt": zod.string()
 })
 
