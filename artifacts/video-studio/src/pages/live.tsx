@@ -13,6 +13,7 @@ import {
   MicOff,
   Monitor,
   MonitorPlay,
+  MonitorUp,
   Pause,
   Play,
   RotateCcw,
@@ -83,6 +84,7 @@ export default function LivePage() {
   const [finishing, setFinishing] = useState(false);
   const [sourceLabel, setSourceLabel] = useState<string | null>(null);
   const [systemAudioAvailable, setSystemAudioAvailable] = useState(true);
+  const [switchingScreen, setSwitchingScreen] = useState(false);
   const [script, setScript] = useState<ScriptItem[]>(() => loadScript());
   /** Volume de cada fonte durante prévia e gravação. Null quando não existe. */
   const [levels, setLevels] = useState<{ mic: number | null; system: number | null }>({
@@ -408,6 +410,56 @@ export default function LivePage() {
   };
 
   /**
+   * Troca a tela, janela ou aba compartilhada sem interromper nada.
+   *
+   * Funciona durante a gravação porque o compositor lê o elemento de vídeo a
+   * cada quadro e o que os gravadores recebem é o canvas, não a captura. O
+   * corte aparece no arquivo como uma troca de cena.
+   *
+   * A ordem importa: só soltamos o compartilhamento anterior depois que o novo
+   * chega. Ao contrário, cancelar a caixa de seleção deixaria a gravação sem
+   * imagem nenhuma.
+   */
+  const switchScreen = async () => {
+    if (switchingScreen) return;
+    setSwitchingScreen(true);
+    try {
+      const screen = await captureScreen(settings.systemAudioEnabled);
+      const previous = screenStream.current;
+
+      screenStream.current = screen;
+      editedComp.current?.setScreenStream(screen);
+      fullComp.current?.setScreenStream(screen);
+
+      const videoTrack = screen.getVideoTracks()[0];
+      setSourceLabel(videoTrack?.label || "Fonte selecionada");
+      if (videoTrack) videoTrack.onended = () => void finishRef.current();
+
+      // O áudio do sistema pertence à captura: ele vem junto da fonte nova, e
+      // o da anterior morre com ela.
+      if (settings.systemAudioEnabled && mixer.current) {
+        mixer.current.setSystemStream(screen, true);
+        setSystemAudioAvailable(mixer.current.hasSystemAudio);
+      }
+
+      // A faixa antiga tinha o aviso de encerramento: limpamos antes de parar,
+      // senão soltá-la terminaria a gravação inteira.
+      previous?.getVideoTracks().forEach((t) => {
+        t.onended = null;
+      });
+      previous?.getTracks().forEach((t) => t.stop());
+    } catch (err) {
+      // Cancelar a caixa de seleção é uso normal, não erro: seguimos com a
+      // fonte que já estava no ar.
+      if (!(err instanceof DOMException && err.name === "NotAllowedError")) {
+        toast({ variant: "destructive", description: "Não foi possível trocar a fonte." });
+      }
+    } finally {
+      setSwitchingScreen(false);
+    }
+  };
+
+  /**
    * Troca o microfone sem cortar a gravação: religamos a fonte na mesma
    * mixagem, e a faixa que os gravadores já receberam continua a mesma.
    */
@@ -576,10 +628,28 @@ export default function LivePage() {
                 </div>
 
                 {sourceLabel && (
-                  <p className="text-xs text-muted-foreground flex items-center gap-2">
-                    <Monitor className="w-3.5 h-3.5" />
-                    Gravando: {sourceLabel}
-                  </p>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="text-xs text-muted-foreground flex items-center gap-2">
+                      <Monitor className="w-3.5 h-3.5" />
+                      Gravando: {sourceLabel}
+                    </p>
+                    {/* Trocar a fonte aqui evita voltar à preparação, que
+                        derrubaria as cenas já gravadas. */}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 px-2 text-xs gap-1.5"
+                      onClick={() => void switchScreen()}
+                      disabled={switchingScreen}
+                    >
+                      {switchingScreen ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <MonitorUp className="w-3 h-3" />
+                      )}
+                      Trocar fonte
+                    </Button>
+                  </div>
                 )}
 
                 <div className="flex flex-wrap items-center gap-2">
