@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import { 
   useListVideos, 
   useCreateVideo, 
@@ -15,11 +15,13 @@ import { Input } from "@/components/ui/input";
 import { ShimmerInput } from "@/components/ui/shimmer-input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Video, MoreVertical, Trash2, Clock, Play, Plus, Activity, UploadCloud, Link as LinkIcon } from "lucide-react";
+import { Video, MoreVertical, Trash2, Clock, Play, Plus, Activity, UploadCloud, MonitorPlay, Link as LinkIcon } from "lucide-react";
 import { extractVideoMetadata } from "@/lib/video-metadata";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { uploadBlob } from "@/lib/upload";
+import { useUploads } from "@/components/uploads-provider";
+import { useConfirm } from "@/components/confirm-dialog";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
@@ -42,6 +44,11 @@ export default function Home() {
           <div className="flex items-center gap-4">
             <ProfileDialog triggerClassName="w-9 h-9 rounded-full flex items-center justify-center transition-colors text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer" />
             <ThemeToggle />
+            <Link href="/live">
+              <Button variant="outline" className="rounded-full px-5 gap-2">
+                <MonitorPlay className="w-4 h-4" /> Live
+              </Button>
+            </Link>
             <CreateVideoDialog />
           </div>
         </header>
@@ -111,6 +118,7 @@ function WorkspaceSummary() {
 function VideosList() {
   const { data: videos, isLoading } = useListVideos();
   const deleteVideo = useDeleteVideo();
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
@@ -133,7 +141,14 @@ function VideosList() {
   }
 
   const handleDelete = async (id: number) => {
-    if (!confirm("Tem certeza que deseja excluir este vídeo?")) return;
+    const ok = await confirm({
+      title: "Excluir este projeto?",
+      description: "O vídeo e as interações dele são removidos. Não dá para desfazer.",
+      confirmLabel: "Excluir",
+      destructive: true,
+      rememberKey: "delete-video",
+    });
+    if (!ok) return;
     try {
       await deleteVideo.mutateAsync({ id });
       toast({ description: "Projeto excluído com sucesso." });
@@ -204,6 +219,7 @@ function CreateVideoDialog() {
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const createVideo = useCreateVideo();
+  const { startJob } = useUploads();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
@@ -233,23 +249,57 @@ function CreateVideoDialog() {
     try {
       if (mode === "upload") {
         if (!file) return;
-        setStatus("Lendo duração e gerando miniatura...");
-        const objectUrl = URL.createObjectURL(file);
-        let meta;
-        try {
-          meta = await extractVideoMetadata(objectUrl);
-        } finally {
-          URL.revokeObjectURL(objectUrl);
-        }
-        setStatus("Enviando vídeo...");
-        const videoUrl = await uploadBlob(file, file.name, file.type || "video/mp4");
-        let thumbnailUrl: string | undefined;
-        if (meta.thumbnailBlob) {
-          setStatus("Enviando miniatura...");
-          thumbnailUrl = await uploadBlob(meta.thumbnailBlob, "thumbnail.jpg", "image/jpeg");
-        }
-        setStatus("Criando projeto...");
-        await createProject(videoUrl, Math.round(meta.durationSec), thumbnailUrl);
+        // Vídeo é grande: o envio vai para a fila em segundo plano e o diálogo
+        // fecha na hora, liberando a plataforma para o usuário.
+        const projectTitle = title;
+        const selected = file;
+        startJob(projectTitle, async ({ setStep, setProgress, signal }) => {
+          setStep("Lendo duração e gerando miniatura...");
+          const objectUrl = URL.createObjectURL(selected);
+          let meta;
+          try {
+            meta = await extractVideoMetadata(objectUrl);
+          } finally {
+            URL.revokeObjectURL(objectUrl);
+          }
+
+          setStep("Enviando vídeo...");
+          setProgress(0);
+          const videoUrl = await uploadBlob(
+            selected,
+            selected.name,
+            selected.type || "video/mp4",
+            { signal, onProgress: setProgress },
+          );
+
+          let thumbnailUrl: string | undefined;
+          if (meta.thumbnailBlob) {
+            setStep("Enviando miniatura...");
+            setProgress(undefined);
+            thumbnailUrl = await uploadBlob(
+              meta.thumbnailBlob,
+              "thumbnail.jpg",
+              "image/jpeg",
+              { signal },
+            );
+          }
+
+          setStep("Criando projeto...");
+          const vid = await createVideo.mutateAsync({
+            data: {
+              title: projectTitle,
+              videoUrl,
+              durationSec: Math.round(meta.durationSec),
+              ...(thumbnailUrl ? { thumbnailUrl } : {}),
+            },
+          });
+          queryClient.invalidateQueries({ queryKey: getListVideosQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetSummaryQueryKey() });
+          toast({ description: `Projeto "${projectTitle}" pronto.` });
+          return `/editor/${vid.id}`;
+        });
+        setOpen(false);
+        resetState();
       } else {
         if (!url) return;
         setStatus("Lendo metadados do vídeo...");

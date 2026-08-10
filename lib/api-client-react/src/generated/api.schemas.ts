@@ -125,6 +125,18 @@ export const InteractionConfigAnimationOut = {
 } as const;
 
 /**
+ * Aparência do botão da interação: arredondado, quadrado ou texto (link)
+ */
+export type InteractionConfigButtonStyle = typeof InteractionConfigButtonStyle[keyof typeof InteractionConfigButtonStyle];
+
+
+export const InteractionConfigButtonStyle = {
+  rounded: 'rounded',
+  square: 'square',
+  text: 'text',
+} as const;
+
+/**
  * Kind-specific configuration payload
  */
 export interface InteractionConfig {
@@ -150,6 +162,18 @@ export interface InteractionConfig {
      * @maximum 100
      */
   opacity?: number;
+  /** Aparência do botão da interação: arredondado, quadrado ou texto (link) */
+  buttonStyle?: InteractionConfigButtonStyle;
+  /**
+     * Arredondamento das pontas do botão: 0 = quadrado, 100 = totalmente arredondado
+     * @minimum 0
+     * @maximum 100
+     */
+  buttonRadius?: number;
+  /** Cor do botão em HEX (#RRGGBB). Sem valor, usa a cor da marca. */
+  buttonColor?: string;
+  /** Cor do texto do botão em HEX (#RRGGBB). */
+  buttonTextColor?: string;
 }
 
 export interface Interaction {
@@ -168,14 +192,34 @@ export interface Interaction {
      * @nullable
      */
   blurDurationSec?: number | null;
-  /** Left position as percent of canvas (0-100) */
+  /** Left position as percent of the video frame (0-100) */
   x: number;
-  /** Top position as percent of canvas (0-100) */
+  /** Top position as percent of the video frame (0-100) */
   y: number;
-  /** Width as percent of canvas (0-100) */
+  /** Width as percent of the video frame (0-100) */
   width: number;
-  /** Height as percent of canvas (0-100) */
+  /** Height as percent of the video frame (0-100) */
   height: number;
+  /**
+     * Left position on the editor canvas. Independent from the video frame and unbounded; null falls back to x.
+     * @nullable
+     */
+  canvasX?: number | null;
+  /**
+     * Top position on the editor canvas. Independent from the video frame and unbounded; null falls back to y.
+     * @nullable
+     */
+  canvasY?: number | null;
+  /**
+     * Card width on the editor canvas. Independent from the video frame; null falls back to width.
+     * @nullable
+     */
+  canvasWidth?: number | null;
+  /**
+     * Card height on the editor canvas. Independent from the video frame; null falls back to height.
+     * @nullable
+     */
+  canvasHeight?: number | null;
   config: InteractionConfig;
   createdAt: string;
 }
@@ -218,6 +262,14 @@ export interface InteractionInput {
   y?: number;
   width?: number;
   height?: number;
+  /** @nullable */
+  canvasX?: number | null;
+  /** @nullable */
+  canvasY?: number | null;
+  /** @nullable */
+  canvasWidth?: number | null;
+  /** @nullable */
+  canvasHeight?: number | null;
   config?: InteractionConfig;
 }
 
@@ -245,6 +297,14 @@ export interface InteractionUpdate {
   y?: number;
   width?: number;
   height?: number;
+  /** @nullable */
+  canvasX?: number | null;
+  /** @nullable */
+  canvasY?: number | null;
+  /** @nullable */
+  canvasWidth?: number | null;
+  /** @nullable */
+  canvasHeight?: number | null;
   config?: InteractionConfig;
 }
 
@@ -334,21 +394,65 @@ export interface Comment {
   author: string;
   body: string;
   interactionIds: number[];
+  /**
+     * Posição da nota no canvas do editor; nulo se o comentário não foi fixado.
+     * @nullable
+     */
+  canvasX?: number | null;
+  /**
+     * Posição da nota no canvas do editor; nulo se o comentário não foi fixado.
+     * @nullable
+     */
+  canvasY?: number | null;
+  /**
+     * Momento do vídeo em que o comentário foi escrito.
+     * @nullable
+     */
+  timeSec?: number | null;
   createdAt: string;
 }
 
 export interface CommentInput {
   /** @minLength 1 */
   author: string;
-  /** @minLength 1 */
   body: string;
   interactionIds?: number[];
+  /**
+     * Posição da nota no canvas do editor; nulo se o comentário não foi fixado.
+     * @nullable
+     */
+  canvasX?: number | null;
+  /**
+     * Posição da nota no canvas do editor; nulo se o comentário não foi fixado.
+     * @nullable
+     */
+  canvasY?: number | null;
+  /**
+     * Momento do vídeo em que o comentário foi escrito.
+     * @nullable
+     */
+  timeSec?: number | null;
 }
 
 export interface CommentUpdate {
   /** @minLength 1 */
   body?: string;
   interactionIds?: number[];
+  /**
+     * Posição da nota no canvas do editor; nulo se o comentário não foi fixado.
+     * @nullable
+     */
+  canvasX?: number | null;
+  /**
+     * Posição da nota no canvas do editor; nulo se o comentário não foi fixado.
+     * @nullable
+     */
+  canvasY?: number | null;
+  /**
+     * Momento do vídeo em que o comentário foi escrito.
+     * @nullable
+     */
+  timeSec?: number | null;
 }
 
 export interface FormTemplate {
@@ -370,6 +474,38 @@ export interface Playlist {
   videoCount: number;
   createdAt: string;
 }
+
+export interface PlaylistInput {
+  /** @minLength 1 */
+  name: string;
+}
+
+export interface PlaylistItem {
+  videoId: number;
+  position: number;
+  title: string;
+  /** @nullable */
+  description?: string | null;
+  /** @nullable */
+  thumbnailUrl?: string | null;
+  durationSec: number;
+}
+
+export interface PlaylistDetail {
+  id: number;
+  name: string;
+  createdAt: string;
+  items: PlaylistItem[];
+}
+
+export interface PlaylistVideoInput {
+  videoId: number;
+}
+
+export interface PlaylistOrderInput {
+  videoIds: number[];
+}
+
 export interface KindCount {
   kind: string;
   count: number;
@@ -414,33 +550,3 @@ export interface FinalizeUploadResult {
   objectPath: string;
 }
 
-export interface PlaylistDetail {
-  id: number;
-  name: string;
-  createdAt: string;
-  items: PlaylistItem[];
-}
-
-export interface PlaylistItem {
-  videoId: number;
-  position: number;
-  title: string;
-  /** @nullable */
-  description?: string | null;
-  /** @nullable */
-  thumbnailUrl?: string | null;
-  durationSec: number;
-}
-
-export interface PlaylistOrderInput {
-  videoIds: number[];
-}
-
-export interface PlaylistVideoInput {
-  videoId: number;
-}
-
-export interface PlaylistInput {
-  /** @minLength 1 */
-  name: string;
-}

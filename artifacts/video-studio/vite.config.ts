@@ -67,6 +67,14 @@ export default defineConfig({
     strictPort: true,
     host: '0.0.0.0',
     allowedHosts: true,
+    // Em dev o front e a API rodam em portas separadas: encaminhamos /api
+    // para o api-server. Em produção os dois ficam no mesmo domínio.
+    proxy: {
+      '/api': {
+        target: process.env.API_PROXY_TARGET || 'http://localhost:8080',
+        changeOrigin: true,
+      },
+    },
     fs: {
       strict: true,
     },

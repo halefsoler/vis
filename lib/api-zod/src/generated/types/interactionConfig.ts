@@ -8,6 +8,7 @@
 import type { FormField } from './formField';
 import type { InteractionConfigAnimationIn } from './interactionConfigAnimationIn';
 import type { InteractionConfigAnimationOut } from './interactionConfigAnimationOut';
+import type { InteractionConfigButtonStyle } from './interactionConfigButtonStyle';
 
 /**
  * Kind-specific configuration payload
@@ -35,4 +36,16 @@ export interface InteractionConfig {
      * @maximum 100
      */
   opacity?: number;
+  /** Aparência do botão da interação: arredondado, quadrado ou texto (link) */
+  buttonStyle?: InteractionConfigButtonStyle;
+  /**
+     * Arredondamento das pontas do botão: 0 = quadrado, 100 = totalmente arredondado
+     * @minimum 0
+     * @maximum 100
+     */
+  buttonRadius?: number;
+  /** Cor do botão em HEX (#RRGGBB). Sem valor, usa a cor da marca. */
+  buttonColor?: string;
+  /** Cor do texto do botão em HEX (#RRGGBB). */
+  buttonTextColor?: string;
 }

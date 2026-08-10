@@ -39,6 +39,7 @@ export const ListVideosResponse = zod.array(ListVideosResponseItem)
  */
 
 
+
 export const CreateVideoBody = zod.object({
   "title": zod.string().min(1),
   "description": zod.string().optional(),
@@ -90,6 +91,8 @@ export const UpdateVideoParams = zod.object({
 })
 
 
+
+
 export const UpdateVideoBody = zod.object({
   "title": zod.string().min(1).optional(),
   "description": zod.string().nullish(),
@@ -133,6 +136,10 @@ export const ListInteractionsParams = zod.object({
 export const listInteractionsResponseConfigOpacityMin = 10;
 export const listInteractionsResponseConfigOpacityMax = 100;
 
+export const listInteractionsResponseConfigButtonRadiusMin = 0;
+export const listInteractionsResponseConfigButtonRadiusMax = 100;
+
+
 
 export const ListInteractionsResponseItem = zod.object({
   "id": zod.int(),
@@ -144,10 +151,14 @@ export const ListInteractionsResponseItem = zod.object({
   "pauseOnShow": zod.boolean(),
   "action": zod.enum(['pause', 'pause_blur', 'blur', 'skip']).describe('Ação ao exibir: pausar, pausar + blur, blur sem pausar, ou botão de pular'),
   "blurDurationSec": zod.number().nullish().describe('Duração do blur (ação blur sem pausa), em segundos'),
-  "x": zod.number().describe('Left position as percent of canvas (0-100)'),
-  "y": zod.number().describe('Top position as percent of canvas (0-100)'),
-  "width": zod.number().describe('Width as percent of canvas (0-100)'),
-  "height": zod.number().describe('Height as percent of canvas (0-100)'),
+  "x": zod.number().describe('Left position as percent of the video frame (0-100)'),
+  "y": zod.number().describe('Top position as percent of the video frame (0-100)'),
+  "width": zod.number().describe('Width as percent of the video frame (0-100)'),
+  "height": zod.number().describe('Height as percent of the video frame (0-100)'),
+  "canvasX": zod.number().nullish().describe('Left position on the editor canvas. Independent from the video frame and unbounded; null falls back to x.'),
+  "canvasY": zod.number().nullish().describe('Top position on the editor canvas. Independent from the video frame and unbounded; null falls back to y.'),
+  "canvasWidth": zod.number().nullish().describe('Card width on the editor canvas. Independent from the video frame; null falls back to width.'),
+  "canvasHeight": zod.number().nullish().describe('Card height on the editor canvas. Independent from the video frame; null falls back to height.'),
   "config": zod.object({
   "headline": zod.string().optional(),
   "subtext": zod.string().optional(),
@@ -172,7 +183,11 @@ export const ListInteractionsResponseItem = zod.object({
   "fontFamily": zod.string().optional(),
   "animationIn": zod.enum(['pop', 'slide', 'fade', 'none']).optional(),
   "animationOut": zod.enum(['pop', 'slide', 'fade', 'none']).optional(),
-  "opacity": zod.number().min(listInteractionsResponseConfigOpacityMin).max(listInteractionsResponseConfigOpacityMax).optional()
+  "opacity": zod.number().min(listInteractionsResponseConfigOpacityMin).max(listInteractionsResponseConfigOpacityMax).optional(),
+  "buttonStyle": zod.enum(['rounded', 'square', 'text']).optional().describe('Aparência do botão da interação: arredondado, quadrado ou texto (link)'),
+  "buttonRadius": zod.number().min(listInteractionsResponseConfigButtonRadiusMin).max(listInteractionsResponseConfigButtonRadiusMax).optional().describe('Arredondamento das pontas do botão: 0 = quadrado, 100 = totalmente arredondado'),
+  "buttonColor": zod.string().optional().describe('Cor do botão em HEX (#RRGGBB). Sem valor, usa a cor da marca.'),
+  "buttonTextColor": zod.string().optional().describe('Cor do texto do botão em HEX (#RRGGBB).')
 }).describe('Kind-specific configuration payload'),
   "createdAt": zod.string()
 })
@@ -190,6 +205,10 @@ export const CreateInteractionParams = zod.object({
 export const createInteractionBodyConfigOpacityMin = 10;
 export const createInteractionBodyConfigOpacityMax = 100;
 
+export const createInteractionBodyConfigButtonRadiusMin = 0;
+export const createInteractionBodyConfigButtonRadiusMax = 100;
+
+
 
 export const CreateInteractionBody = zod.object({
   "kind": zod.enum(['lead_form', 'quiz', 'image', 'video', 'button', 'hotspot', 'transition']),
@@ -203,6 +222,10 @@ export const CreateInteractionBody = zod.object({
   "y": zod.number().optional(),
   "width": zod.number().optional(),
   "height": zod.number().optional(),
+  "canvasX": zod.number().nullish(),
+  "canvasY": zod.number().nullish(),
+  "canvasWidth": zod.number().nullish(),
+  "canvasHeight": zod.number().nullish(),
   "config": zod.object({
   "headline": zod.string().optional(),
   "subtext": zod.string().optional(),
@@ -227,12 +250,20 @@ export const CreateInteractionBody = zod.object({
   "fontFamily": zod.string().optional(),
   "animationIn": zod.enum(['pop', 'slide', 'fade', 'none']).optional(),
   "animationOut": zod.enum(['pop', 'slide', 'fade', 'none']).optional(),
-  "opacity": zod.number().min(createInteractionBodyConfigOpacityMin).max(createInteractionBodyConfigOpacityMax).optional()
+  "opacity": zod.number().min(createInteractionBodyConfigOpacityMin).max(createInteractionBodyConfigOpacityMax).optional(),
+  "buttonStyle": zod.enum(['rounded', 'square', 'text']).optional().describe('Aparência do botão da interação: arredondado, quadrado ou texto (link)'),
+  "buttonRadius": zod.number().min(createInteractionBodyConfigButtonRadiusMin).max(createInteractionBodyConfigButtonRadiusMax).optional().describe('Arredondamento das pontas do botão: 0 = quadrado, 100 = totalmente arredondado'),
+  "buttonColor": zod.string().optional().describe('Cor do botão em HEX (#RRGGBB). Sem valor, usa a cor da marca.'),
+  "buttonTextColor": zod.string().optional().describe('Cor do texto do botão em HEX (#RRGGBB).')
 }).optional().describe('Kind-specific configuration payload')
 })
 
 export const createInteractionResponseConfigOpacityMin = 10;
 export const createInteractionResponseConfigOpacityMax = 100;
+
+export const createInteractionResponseConfigButtonRadiusMin = 0;
+export const createInteractionResponseConfigButtonRadiusMax = 100;
+
 
 
 export const CreateInteractionResponse = zod.object({
@@ -245,10 +276,14 @@ export const CreateInteractionResponse = zod.object({
   "pauseOnShow": zod.boolean(),
   "action": zod.enum(['pause', 'pause_blur', 'blur', 'skip']).describe('Ação ao exibir: pausar, pausar + blur, blur sem pausar, ou botão de pular'),
   "blurDurationSec": zod.number().nullish().describe('Duração do blur (ação blur sem pausa), em segundos'),
-  "x": zod.number().describe('Left position as percent of canvas (0-100)'),
-  "y": zod.number().describe('Top position as percent of canvas (0-100)'),
-  "width": zod.number().describe('Width as percent of canvas (0-100)'),
-  "height": zod.number().describe('Height as percent of canvas (0-100)'),
+  "x": zod.number().describe('Left position as percent of the video frame (0-100)'),
+  "y": zod.number().describe('Top position as percent of the video frame (0-100)'),
+  "width": zod.number().describe('Width as percent of the video frame (0-100)'),
+  "height": zod.number().describe('Height as percent of the video frame (0-100)'),
+  "canvasX": zod.number().nullish().describe('Left position on the editor canvas. Independent from the video frame and unbounded; null falls back to x.'),
+  "canvasY": zod.number().nullish().describe('Top position on the editor canvas. Independent from the video frame and unbounded; null falls back to y.'),
+  "canvasWidth": zod.number().nullish().describe('Card width on the editor canvas. Independent from the video frame; null falls back to width.'),
+  "canvasHeight": zod.number().nullish().describe('Card height on the editor canvas. Independent from the video frame; null falls back to height.'),
   "config": zod.object({
   "headline": zod.string().optional(),
   "subtext": zod.string().optional(),
@@ -273,7 +308,11 @@ export const CreateInteractionResponse = zod.object({
   "fontFamily": zod.string().optional(),
   "animationIn": zod.enum(['pop', 'slide', 'fade', 'none']).optional(),
   "animationOut": zod.enum(['pop', 'slide', 'fade', 'none']).optional(),
-  "opacity": zod.number().min(createInteractionResponseConfigOpacityMin).max(createInteractionResponseConfigOpacityMax).optional()
+  "opacity": zod.number().min(createInteractionResponseConfigOpacityMin).max(createInteractionResponseConfigOpacityMax).optional(),
+  "buttonStyle": zod.enum(['rounded', 'square', 'text']).optional().describe('Aparência do botão da interação: arredondado, quadrado ou texto (link)'),
+  "buttonRadius": zod.number().min(createInteractionResponseConfigButtonRadiusMin).max(createInteractionResponseConfigButtonRadiusMax).optional().describe('Arredondamento das pontas do botão: 0 = quadrado, 100 = totalmente arredondado'),
+  "buttonColor": zod.string().optional().describe('Cor do botão em HEX (#RRGGBB). Sem valor, usa a cor da marca.'),
+  "buttonTextColor": zod.string().optional().describe('Cor do texto do botão em HEX (#RRGGBB).')
 }).describe('Kind-specific configuration payload'),
   "createdAt": zod.string()
 })
@@ -290,6 +329,10 @@ export const UpdateInteractionParams = zod.object({
 export const updateInteractionBodyConfigOpacityMin = 10;
 export const updateInteractionBodyConfigOpacityMax = 100;
 
+export const updateInteractionBodyConfigButtonRadiusMin = 0;
+export const updateInteractionBodyConfigButtonRadiusMax = 100;
+
+
 
 export const UpdateInteractionBody = zod.object({
   "title": zod.string().min(1).optional(),
@@ -302,6 +345,10 @@ export const UpdateInteractionBody = zod.object({
   "y": zod.number().optional(),
   "width": zod.number().optional(),
   "height": zod.number().optional(),
+  "canvasX": zod.number().nullish(),
+  "canvasY": zod.number().nullish(),
+  "canvasWidth": zod.number().nullish(),
+  "canvasHeight": zod.number().nullish(),
   "config": zod.object({
   "headline": zod.string().optional(),
   "subtext": zod.string().optional(),
@@ -326,12 +373,20 @@ export const UpdateInteractionBody = zod.object({
   "fontFamily": zod.string().optional(),
   "animationIn": zod.enum(['pop', 'slide', 'fade', 'none']).optional(),
   "animationOut": zod.enum(['pop', 'slide', 'fade', 'none']).optional(),
-  "opacity": zod.number().min(updateInteractionBodyConfigOpacityMin).max(updateInteractionBodyConfigOpacityMax).optional()
+  "opacity": zod.number().min(updateInteractionBodyConfigOpacityMin).max(updateInteractionBodyConfigOpacityMax).optional(),
+  "buttonStyle": zod.enum(['rounded', 'square', 'text']).optional().describe('Aparência do botão da interação: arredondado, quadrado ou texto (link)'),
+  "buttonRadius": zod.number().min(updateInteractionBodyConfigButtonRadiusMin).max(updateInteractionBodyConfigButtonRadiusMax).optional().describe('Arredondamento das pontas do botão: 0 = quadrado, 100 = totalmente arredondado'),
+  "buttonColor": zod.string().optional().describe('Cor do botão em HEX (#RRGGBB). Sem valor, usa a cor da marca.'),
+  "buttonTextColor": zod.string().optional().describe('Cor do texto do botão em HEX (#RRGGBB).')
 }).optional().describe('Kind-specific configuration payload')
 })
 
 export const updateInteractionResponseConfigOpacityMin = 10;
 export const updateInteractionResponseConfigOpacityMax = 100;
+
+export const updateInteractionResponseConfigButtonRadiusMin = 0;
+export const updateInteractionResponseConfigButtonRadiusMax = 100;
+
 
 
 export const UpdateInteractionResponse = zod.object({
@@ -344,10 +399,14 @@ export const UpdateInteractionResponse = zod.object({
   "pauseOnShow": zod.boolean(),
   "action": zod.enum(['pause', 'pause_blur', 'blur', 'skip']).describe('Ação ao exibir: pausar, pausar + blur, blur sem pausar, ou botão de pular'),
   "blurDurationSec": zod.number().nullish().describe('Duração do blur (ação blur sem pausa), em segundos'),
-  "x": zod.number().describe('Left position as percent of canvas (0-100)'),
-  "y": zod.number().describe('Top position as percent of canvas (0-100)'),
-  "width": zod.number().describe('Width as percent of canvas (0-100)'),
-  "height": zod.number().describe('Height as percent of canvas (0-100)'),
+  "x": zod.number().describe('Left position as percent of the video frame (0-100)'),
+  "y": zod.number().describe('Top position as percent of the video frame (0-100)'),
+  "width": zod.number().describe('Width as percent of the video frame (0-100)'),
+  "height": zod.number().describe('Height as percent of the video frame (0-100)'),
+  "canvasX": zod.number().nullish().describe('Left position on the editor canvas. Independent from the video frame and unbounded; null falls back to x.'),
+  "canvasY": zod.number().nullish().describe('Top position on the editor canvas. Independent from the video frame and unbounded; null falls back to y.'),
+  "canvasWidth": zod.number().nullish().describe('Card width on the editor canvas. Independent from the video frame; null falls back to width.'),
+  "canvasHeight": zod.number().nullish().describe('Card height on the editor canvas. Independent from the video frame; null falls back to height.'),
   "config": zod.object({
   "headline": zod.string().optional(),
   "subtext": zod.string().optional(),
@@ -372,7 +431,11 @@ export const UpdateInteractionResponse = zod.object({
   "fontFamily": zod.string().optional(),
   "animationIn": zod.enum(['pop', 'slide', 'fade', 'none']).optional(),
   "animationOut": zod.enum(['pop', 'slide', 'fade', 'none']).optional(),
-  "opacity": zod.number().min(updateInteractionResponseConfigOpacityMin).max(updateInteractionResponseConfigOpacityMax).optional()
+  "opacity": zod.number().min(updateInteractionResponseConfigOpacityMin).max(updateInteractionResponseConfigOpacityMax).optional(),
+  "buttonStyle": zod.enum(['rounded', 'square', 'text']).optional().describe('Aparência do botão da interação: arredondado, quadrado ou texto (link)'),
+  "buttonRadius": zod.number().min(updateInteractionResponseConfigButtonRadiusMin).max(updateInteractionResponseConfigButtonRadiusMax).optional().describe('Arredondamento das pontas do botão: 0 = quadrado, 100 = totalmente arredondado'),
+  "buttonColor": zod.string().optional().describe('Cor do botão em HEX (#RRGGBB). Sem valor, usa a cor da marca.'),
+  "buttonTextColor": zod.string().optional().describe('Cor do texto do botão em HEX (#RRGGBB).')
 }).describe('Kind-specific configuration payload'),
   "createdAt": zod.string()
 })
@@ -540,6 +603,9 @@ export const ListCommentsResponseItem = zod.object({
   "author": zod.string(),
   "body": zod.string(),
   "interactionIds": zod.array(zod.int()),
+  "canvasX": zod.number().nullish().describe('Posição da nota no canvas do editor; nulo se o comentário não foi fixado.'),
+  "canvasY": zod.number().nullish().describe('Posição da nota no canvas do editor; nulo se o comentário não foi fixado.'),
+  "timeSec": zod.number().nullish().describe('Momento do vídeo em que o comentário foi escrito.'),
   "createdAt": zod.string()
 })
 export const ListCommentsResponse = zod.array(ListCommentsResponseItem)
@@ -553,10 +619,15 @@ export const CreateCommentParams = zod.object({
 })
 
 
+
+
 export const CreateCommentBody = zod.object({
   "author": zod.string().min(1),
-  "body": zod.string().min(1),
-  "interactionIds": zod.array(zod.int()).optional()
+  "body": zod.string(),
+  "interactionIds": zod.array(zod.int()).optional(),
+  "canvasX": zod.number().nullish().describe('Posição da nota no canvas do editor; nulo se o comentário não foi fixado.'),
+  "canvasY": zod.number().nullish().describe('Posição da nota no canvas do editor; nulo se o comentário não foi fixado.'),
+  "timeSec": zod.number().nullish().describe('Momento do vídeo em que o comentário foi escrito.')
 })
 
 export const CreateCommentResponse = zod.object({
@@ -565,6 +636,9 @@ export const CreateCommentResponse = zod.object({
   "author": zod.string(),
   "body": zod.string(),
   "interactionIds": zod.array(zod.int()),
+  "canvasX": zod.number().nullish().describe('Posição da nota no canvas do editor; nulo se o comentário não foi fixado.'),
+  "canvasY": zod.number().nullish().describe('Posição da nota no canvas do editor; nulo se o comentário não foi fixado.'),
+  "timeSec": zod.number().nullish().describe('Momento do vídeo em que o comentário foi escrito.'),
   "createdAt": zod.string()
 })
 
@@ -577,9 +651,14 @@ export const UpdateCommentParams = zod.object({
 })
 
 
+
+
 export const UpdateCommentBody = zod.object({
   "body": zod.string().min(1).optional(),
-  "interactionIds": zod.array(zod.int()).optional()
+  "interactionIds": zod.array(zod.int()).optional(),
+  "canvasX": zod.number().nullish().describe('Posição da nota no canvas do editor; nulo se o comentário não foi fixado.'),
+  "canvasY": zod.number().nullish().describe('Posição da nota no canvas do editor; nulo se o comentário não foi fixado.'),
+  "timeSec": zod.number().nullish().describe('Momento do vídeo em que o comentário foi escrito.')
 })
 
 export const UpdateCommentResponse = zod.object({
@@ -588,6 +667,9 @@ export const UpdateCommentResponse = zod.object({
   "author": zod.string(),
   "body": zod.string(),
   "interactionIds": zod.array(zod.int()),
+  "canvasX": zod.number().nullish().describe('Posição da nota no canvas do editor; nulo se o comentário não foi fixado.'),
+  "canvasY": zod.number().nullish().describe('Posição da nota no canvas do editor; nulo se o comentário não foi fixado.'),
+  "timeSec": zod.number().nullish().describe('Momento do vídeo em que o comentário foi escrito.'),
   "createdAt": zod.string()
 })
 
@@ -607,6 +689,10 @@ export const DeleteCommentResponse = zod.void()
  */
 export const listFormTemplatesResponseConfigOpacityMin = 10;
 export const listFormTemplatesResponseConfigOpacityMax = 100;
+
+export const listFormTemplatesResponseConfigButtonRadiusMin = 0;
+export const listFormTemplatesResponseConfigButtonRadiusMax = 100;
+
 
 
 export const ListFormTemplatesResponseItem = zod.object({
@@ -636,7 +722,11 @@ export const ListFormTemplatesResponseItem = zod.object({
   "fontFamily": zod.string().optional(),
   "animationIn": zod.enum(['pop', 'slide', 'fade', 'none']).optional(),
   "animationOut": zod.enum(['pop', 'slide', 'fade', 'none']).optional(),
-  "opacity": zod.number().min(listFormTemplatesResponseConfigOpacityMin).max(listFormTemplatesResponseConfigOpacityMax).optional()
+  "opacity": zod.number().min(listFormTemplatesResponseConfigOpacityMin).max(listFormTemplatesResponseConfigOpacityMax).optional(),
+  "buttonStyle": zod.enum(['rounded', 'square', 'text']).optional().describe('Aparência do botão da interação: arredondado, quadrado ou texto (link)'),
+  "buttonRadius": zod.number().min(listFormTemplatesResponseConfigButtonRadiusMin).max(listFormTemplatesResponseConfigButtonRadiusMax).optional().describe('Arredondamento das pontas do botão: 0 = quadrado, 100 = totalmente arredondado'),
+  "buttonColor": zod.string().optional().describe('Cor do botão em HEX (#RRGGBB). Sem valor, usa a cor da marca.'),
+  "buttonTextColor": zod.string().optional().describe('Cor do texto do botão em HEX (#RRGGBB).')
 }).describe('Kind-specific configuration payload'),
   "createdAt": zod.string()
 })
@@ -649,6 +739,10 @@ export const ListFormTemplatesResponse = zod.array(ListFormTemplatesResponseItem
 
 export const createFormTemplateBodyConfigOpacityMin = 10;
 export const createFormTemplateBodyConfigOpacityMax = 100;
+
+export const createFormTemplateBodyConfigButtonRadiusMin = 0;
+export const createFormTemplateBodyConfigButtonRadiusMax = 100;
+
 
 
 export const CreateFormTemplateBody = zod.object({
@@ -677,12 +771,20 @@ export const CreateFormTemplateBody = zod.object({
   "fontFamily": zod.string().optional(),
   "animationIn": zod.enum(['pop', 'slide', 'fade', 'none']).optional(),
   "animationOut": zod.enum(['pop', 'slide', 'fade', 'none']).optional(),
-  "opacity": zod.number().min(createFormTemplateBodyConfigOpacityMin).max(createFormTemplateBodyConfigOpacityMax).optional()
+  "opacity": zod.number().min(createFormTemplateBodyConfigOpacityMin).max(createFormTemplateBodyConfigOpacityMax).optional(),
+  "buttonStyle": zod.enum(['rounded', 'square', 'text']).optional().describe('Aparência do botão da interação: arredondado, quadrado ou texto (link)'),
+  "buttonRadius": zod.number().min(createFormTemplateBodyConfigButtonRadiusMin).max(createFormTemplateBodyConfigButtonRadiusMax).optional().describe('Arredondamento das pontas do botão: 0 = quadrado, 100 = totalmente arredondado'),
+  "buttonColor": zod.string().optional().describe('Cor do botão em HEX (#RRGGBB). Sem valor, usa a cor da marca.'),
+  "buttonTextColor": zod.string().optional().describe('Cor do texto do botão em HEX (#RRGGBB).')
 }).describe('Kind-specific configuration payload')
 })
 
 export const createFormTemplateResponseConfigOpacityMin = 10;
 export const createFormTemplateResponseConfigOpacityMax = 100;
+
+export const createFormTemplateResponseConfigButtonRadiusMin = 0;
+export const createFormTemplateResponseConfigButtonRadiusMax = 100;
+
 
 
 export const CreateFormTemplateResponse = zod.object({
@@ -712,7 +814,11 @@ export const CreateFormTemplateResponse = zod.object({
   "fontFamily": zod.string().optional(),
   "animationIn": zod.enum(['pop', 'slide', 'fade', 'none']).optional(),
   "animationOut": zod.enum(['pop', 'slide', 'fade', 'none']).optional(),
-  "opacity": zod.number().min(createFormTemplateResponseConfigOpacityMin).max(createFormTemplateResponseConfigOpacityMax).optional()
+  "opacity": zod.number().min(createFormTemplateResponseConfigOpacityMin).max(createFormTemplateResponseConfigOpacityMax).optional(),
+  "buttonStyle": zod.enum(['rounded', 'square', 'text']).optional().describe('Aparência do botão da interação: arredondado, quadrado ou texto (link)'),
+  "buttonRadius": zod.number().min(createFormTemplateResponseConfigButtonRadiusMin).max(createFormTemplateResponseConfigButtonRadiusMax).optional().describe('Arredondamento das pontas do botão: 0 = quadrado, 100 = totalmente arredondado'),
+  "buttonColor": zod.string().optional().describe('Cor do botão em HEX (#RRGGBB). Sem valor, usa a cor da marca.'),
+  "buttonTextColor": zod.string().optional().describe('Cor do texto do botão em HEX (#RRGGBB).')
 }).describe('Kind-specific configuration payload'),
   "createdAt": zod.string()
 })
@@ -727,6 +833,7 @@ export const DeleteFormTemplateParams = zod.object({
 
 export const DeleteFormTemplateResponse = zod.void()
 
+
 /**
  * @summary List playlists with video counts
  */
@@ -736,6 +843,144 @@ export const ListPlaylistsResponseItem = zod.object({
   "videoCount": zod.int(),
   "createdAt": zod.string()
 })
+export const ListPlaylistsResponse = zod.array(ListPlaylistsResponseItem)
+
+
+/**
+ * @summary Create a playlist
+ */
+
+
+
+export const CreatePlaylistBody = zod.object({
+  "name": zod.string().min(1)
+})
+
+export const CreatePlaylistResponse = zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "videoCount": zod.int(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Get a playlist with its ordered videos
+ */
+export const GetPlaylistParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const GetPlaylistResponse = zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "createdAt": zod.string(),
+  "items": zod.array(zod.object({
+  "videoId": zod.int(),
+  "position": zod.int(),
+  "title": zod.string(),
+  "description": zod.string().nullish(),
+  "thumbnailUrl": zod.string().nullish(),
+  "durationSec": zod.number()
+}))
+})
+
+
+/**
+ * @summary Rename a playlist
+ */
+export const UpdatePlaylistParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+
+
+
+export const UpdatePlaylistBody = zod.object({
+  "name": zod.string().min(1)
+})
+
+export const UpdatePlaylistResponse = zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "videoCount": zod.int(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Delete a playlist
+ */
+export const DeletePlaylistParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const DeletePlaylistResponse = zod.void()
+
+
+/**
+ * @summary Add a video to the end of a playlist (no-op if already present)
+ */
+export const AddPlaylistVideoParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const AddPlaylistVideoBody = zod.object({
+  "videoId": zod.int()
+})
+
+export const AddPlaylistVideoResponse = zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "createdAt": zod.string(),
+  "items": zod.array(zod.object({
+  "videoId": zod.int(),
+  "position": zod.int(),
+  "title": zod.string(),
+  "description": zod.string().nullish(),
+  "thumbnailUrl": zod.string().nullish(),
+  "durationSec": zod.number()
+}))
+})
+
+
+/**
+ * @summary Remove a video from a playlist
+ */
+export const RemovePlaylistVideoParams = zod.object({
+  "id": zod.coerce.number().int(),
+  "videoId": zod.coerce.number().int()
+})
+
+export const RemovePlaylistVideoResponse = zod.void()
+
+
+/**
+ * @summary Set the full order of videos in a playlist
+ */
+export const ReorderPlaylistVideosParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const ReorderPlaylistVideosBody = zod.object({
+  "videoIds": zod.array(zod.int())
+})
+
+export const ReorderPlaylistVideosResponse = zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "createdAt": zod.string(),
+  "items": zod.array(zod.object({
+  "videoId": zod.int(),
+  "position": zod.int(),
+  "title": zod.string(),
+  "description": zod.string().nullish(),
+  "thumbnailUrl": zod.string().nullish(),
+  "durationSec": zod.number()
+}))
+})
+
+
 /**
  * @summary Workspace overview totals and recent leads
  */
@@ -762,11 +1007,18 @@ export const GetSummaryResponse = zod.object({
  */
 
 
+
+
+
 export const RequestUploadUrlBody = zod.object({
   "name": zod.string().min(1),
   "size": zod.int().min(1),
   "contentType": zod.string().min(1)
 })
+
+
+
+
 
 
 export const RequestUploadUrlResponse = zod.object({
@@ -817,123 +1069,3 @@ export const GetStorageObjectParams = zod.object({
 export const GetStorageObjectResponse = zod.unknown()
 
 
-export const UpdatePlaylistResponse = zod.object({
-  "id": zod.int(),
-  "name": zod.string(),
-  "videoCount": zod.int(),
-  "createdAt": zod.string()
-})
-
-/**
- * @summary Set the full order of videos in a playlist
- */
-export const ReorderPlaylistVideosParams = zod.object({
-  "id": zod.coerce.number().int()
-})
-
-export const AddPlaylistVideoResponse = zod.object({
-  "id": zod.int(),
-  "name": zod.string(),
-  "createdAt": zod.string(),
-  "items": zod.array(zod.object({
-  "videoId": zod.int(),
-  "position": zod.int(),
-  "title": zod.string(),
-  "description": zod.string().nullish(),
-  "thumbnailUrl": zod.string().nullish(),
-  "durationSec": zod.number()
-}))
-})
-
-export const UpdatePlaylistBody = zod.object({
-  "name": zod.string().min(1)
-})
-
-/**
- * @summary Get a playlist with its ordered videos
- */
-export const GetPlaylistParams = zod.object({
-  "id": zod.coerce.number().int()
-})
-
-export const DeletePlaylistResponse = zod.void()
-
-export const CreatePlaylistResponse = zod.object({
-  "id": zod.int(),
-  "name": zod.string(),
-  "videoCount": zod.int(),
-  "createdAt": zod.string()
-})
-
-export const AddPlaylistVideoBody = zod.object({
-  "videoId": zod.int()
-})
-
-/**
- * @summary Add a video to the end of a playlist (no-op if already present)
- */
-export const AddPlaylistVideoParams = zod.object({
-  "id": zod.coerce.number().int()
-})
-
-export const CreatePlaylistBody = zod.object({
-  "name": zod.string().min(1)
-})
-
-export const ListPlaylistsResponse = zod.array(ListPlaylistsResponseItem)
-
-export const RemovePlaylistVideoResponse = zod.void()
-
-export const ReorderPlaylistVideosResponse = zod.object({
-  "id": zod.int(),
-  "name": zod.string(),
-  "createdAt": zod.string(),
-  "items": zod.array(zod.object({
-  "videoId": zod.int(),
-  "position": zod.int(),
-  "title": zod.string(),
-  "description": zod.string().nullish(),
-  "thumbnailUrl": zod.string().nullish(),
-  "durationSec": zod.number()
-}))
-})
-
-/**
- * @summary Delete a playlist
- */
-export const DeletePlaylistParams = zod.object({
-  "id": zod.coerce.number().int()
-})
-
-/**
- * @summary Remove a video from a playlist
- */
-export const RemovePlaylistVideoParams = zod.object({
-  "id": zod.coerce.number().int(),
-  "videoId": zod.coerce.number().int()
-})
-
-/**
- * @summary Rename a playlist
- */
-export const UpdatePlaylistParams = zod.object({
-  "id": zod.coerce.number().int()
-})
-
-export const GetPlaylistResponse = zod.object({
-  "id": zod.int(),
-  "name": zod.string(),
-  "createdAt": zod.string(),
-  "items": zod.array(zod.object({
-  "videoId": zod.int(),
-  "position": zod.int(),
-  "title": zod.string(),
-  "description": zod.string().nullish(),
-  "thumbnailUrl": zod.string().nullish(),
-  "durationSec": zod.number()
-}))
-})
-
-export const ReorderPlaylistVideosBody = zod.object({
-  "videoIds": zod.array(zod.int())
-})

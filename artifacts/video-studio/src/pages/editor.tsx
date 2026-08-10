@@ -18,6 +18,7 @@ import { CanvasArea } from "@/components/editor/canvas-area";
 import { VideoPanel } from "@/components/editor/video-panel";
 import { EditorSidebar } from "@/components/editor/editor-sidebar";
 import { CommentsSheet } from "@/components/editor/comments-sheet";
+import type { NewCommentDraft } from "@/components/editor/new-comment-dialog";
 import { ProjectTabs } from "@/components/editor/project-tabs";
 import { EmbedDialog } from "@/components/editor/embed-dialog";
 
@@ -41,6 +42,15 @@ export default function Editor() {
   const [liveDrafts, setLiveDrafts] = useState<Record<number, Partial<Interaction>>>({});
 
   const [isCommentsOpen, setIsCommentsOpen] = useState(false);
+  // Comentário: clicar já prepara a nota (autor e horário) e o próximo clique
+  // no canvas fixa. O texto é escrito dentro do próprio card.
+  const [pendingComment, setPendingComment] = useState<NewCommentDraft | null>(null);
+  const startComment = () =>
+    setPendingComment({
+      author: localStorage.getItem("vis-author") || "Você",
+      body: "",
+      timeSec: currentTime,
+    });
 
   useEffect(() => {
     // Check if we need to auto-pause
@@ -89,7 +99,7 @@ export default function Editor() {
         <EditorSidebar 
           video={video} 
           branding={branding} 
-          onOpenComments={() => setIsCommentsOpen(true)}
+          onOpenComments={startComment}
         />
 
         <CommentsSheet 
@@ -111,7 +121,9 @@ export default function Editor() {
               selectedId={selectedInteractionId}
               currentTime={currentTime}
               onSelect={setSelectedInteractionId}
-              onOpenComments={() => setIsCommentsOpen(true)}
+              onOpenComments={startComment}
+              pendingComment={pendingComment}
+              onPendingCommentResolved={() => setPendingComment(null)}
               liveDrafts={liveDrafts}
               onLiveChange={(id, draft) => {
                 if (draft === null) {

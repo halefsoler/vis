@@ -5,6 +5,7 @@ import {
   text,
   jsonb,
   timestamp,
+  doublePrecision,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
@@ -29,6 +30,12 @@ export const commentsTable = pgTable("comments", {
   body: text("body").notNull(),
   // IDs de interações (cards) vinculadas a este comentário
   interactionIds: jsonb("interaction_ids").notNull().default([]),
+  // Onde a nota fica fixada no canvas do editor. Nulo = comentário antigo,
+  // que vive só na lista lateral.
+  canvasX: doublePrecision("canvas_x"),
+  canvasY: doublePrecision("canvas_y"),
+  // Momento do vídeo em que o comentário foi escrito.
+  timeSec: doublePrecision("time_sec"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

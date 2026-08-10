@@ -6,12 +6,16 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
 import { ThemeProvider } from '@/components/theme-provider';
 import { CursorProvider } from '@/components/cursor-provider';
+import { UploadsProvider } from '@/components/uploads-provider';
+import { UploadsPanel } from '@/components/uploads-panel';
+import { ConfirmProvider } from '@/components/confirm-dialog';
 import { Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 import Home from '@/pages/home';
 import Editor from '@/pages/editor';
 import LeadsPage from '@/pages/leads';
 import Watch from '@/pages/watch';
 import PlaylistPage from '@/pages/playlist';
+import LivePage from '@/pages/live';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -27,6 +31,7 @@ function Router() {
     <RoutedErrorBoundary>
       <Switch>
         <Route path="/" component={Home} />
+        <Route path="/live" component={LivePage} />
         <Route path="/editor/:id/leads" component={LeadsPage} />
         <Route path="/editor/:id" component={Editor} />
         <Route path="/watch/:id" component={Watch} />
@@ -60,8 +65,13 @@ function App() {
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
           <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
-            <CursorScope />
-            <Router />
+            <ConfirmProvider>
+              <UploadsProvider>
+                <CursorScope />
+                <Router />
+                <UploadsPanel />
+              </UploadsProvider>
+            </ConfirmProvider>
           </WouterRouter>
           <Toaster />
         </TooltipProvider>

@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { safeHttpUrl } from "@/lib/safe-url";
 import { ScaledContent } from "@/components/scaled-content";
+import { buttonShape } from "@/lib/button-style";
 
 interface InteractionOverlayProps {
   interaction: Interaction;
@@ -108,11 +109,18 @@ export function InteractionOverlay({ interaction, branding, currentTime, isDismi
       className={`absolute pointer-events-none ${getAnimClass()}`}
       style={{ ...style, fontFamily: config.fontFamily || branding?.fontFamily || undefined, ...cssVars }}
     >
-      <div 
-        className={`absolute inset-0 flex flex-col pointer-events-auto ${isChromeless ? 'overflow-visible' : 'bg-[var(--bg)] shadow-2xl border border-white/10 overflow-hidden'}`}
+      <div
+        className={`absolute inset-0 flex flex-col pointer-events-auto ${isChromeless ? 'overflow-visible' : 'shadow-2xl border border-white/10 overflow-hidden'}`}
         style={isChromeless ? undefined : { borderRadius: "var(--radius)" }}
       >
-        <div className="flex-1 overflow-hidden relative" style={{ color: "var(--text)", opacity: cardOpacity / 100 }}>
+        {/* Fundo do card: a opacidade fica nesta camada para não apagar o texto. */}
+        {!isChromeless && (
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{ background: "var(--bg)", opacity: cardOpacity / 100 }}
+          />
+        )}
+        <div className="flex-1 overflow-hidden relative" style={{ color: "var(--text)" }}>
           <ScaledContent>
             <InteractionContent interaction={interaction} onComplete={onComplete} />
           </ScaledContent>
@@ -342,8 +350,8 @@ function LinkButtonView({ interaction, onComplete }: { interaction: Interaction;
           }
           onComplete();
         }}
-        className="inline-flex items-center justify-center gap-2 px-6 py-3 font-medium text-base transition-transform hover:scale-105 min-h-[44px]"
-        style={{ backgroundColor: "var(--primary)", color: "#fff", borderRadius: "calc(var(--radius) - 2px)" }}
+        className={`inline-flex items-center justify-center gap-2 font-medium text-base transition-transform hover:scale-105 min-h-[44px] ${buttonShape(config).className}`}
+        style={buttonShape(config).style}
       >
         {config.buttonLabel || "Saiba mais"}
         <ExternalLink className="w-4 h-4" />

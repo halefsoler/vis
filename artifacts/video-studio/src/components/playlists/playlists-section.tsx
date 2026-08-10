@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useConfirm } from "@/components/confirm-dialog";
 import {
   useListPlaylists,
   useCreatePlaylist,
@@ -132,6 +133,7 @@ function ManagePlaylistDialog({ playlistId, onClose }: { playlistId: number; onC
   });
   const updatePlaylist = useUpdatePlaylist();
   const deletePlaylist = useDeletePlaylist();
+  const confirm = useConfirm();
   const removeVideo = useRemovePlaylistVideo();
   const reorder = useReorderPlaylistVideos();
 
@@ -160,7 +162,14 @@ function ManagePlaylistDialog({ playlistId, onClose }: { playlistId: number; onC
   };
 
   const handleDelete = async () => {
-    if (!confirm("Excluir esta playlist? Os vídeos não serão excluídos.")) return;
+    const ok = await confirm({
+      title: "Excluir esta playlist?",
+      description: "Os vídeos não serão excluídos, só a playlist.",
+      confirmLabel: "Excluir",
+      destructive: true,
+      rememberKey: "delete-playlist",
+    });
+    if (!ok) return;
     try {
       await deletePlaylist.mutateAsync({ id: playlistId });
       queryClient.invalidateQueries({ queryKey: getListPlaylistsQueryKey() });

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Plus, Type, Image as ImageIcon, Video as VideoIcon, Link as LinkIcon, Crosshair, Zap, Bookmark, Trash2, Search } from "lucide-react";
 import React, { useState } from "react";
 import { FORM_PRESETS, BLANK_FORM_PRESET } from "./form-presets";
+import { useConfirm } from "@/components/confirm-dialog";
 
 interface AddInteractionMenuProps {
   videoId: number;
@@ -26,15 +27,22 @@ export function AddInteractionMenu({ videoId, currentTime, disabled, onAdd, trig
   const queryClient = useQueryClient();
   const { data: formTemplates } = useListFormTemplates();
   const deleteTemplate = useDeleteFormTemplate();
+  const confirm = useConfirm();
   const [search, setSearch] = useState("");
 
   const handleDeleteTemplate = async (e: React.MouseEvent, id: number) => {
     e.stopPropagation();
     e.preventDefault();
-    if (confirm("Remover este modelo?")) {
-      await deleteTemplate.mutateAsync({ id });
-      queryClient.invalidateQueries({ queryKey: getListFormTemplatesQueryKey() });
-    }
+    const ok = await confirm({
+      title: "Remover este modelo?",
+      description: "O modelo sai da lista de formulários salvos.",
+      confirmLabel: "Remover",
+      destructive: true,
+      rememberKey: "delete-form-template",
+    });
+    if (!ok) return;
+    await deleteTemplate.mutateAsync({ id });
+    queryClient.invalidateQueries({ queryKey: getListFormTemplatesQueryKey() });
   };
 
   const defaultConfigFor = (kind: string): InteractionConfig => {
@@ -120,7 +128,7 @@ export function AddInteractionMenu({ videoId, currentTime, disabled, onAdd, trig
     },
     {
       key: 'button',
-      label: 'Botão com Link',
+      label: 'Botão',
       icon: LinkIcon,
       keywords: normalize('botao link url cta clique saiba mais'),
       onPick: () => handleAdd('button', 'Botão'),
@@ -230,7 +238,7 @@ export function AddInteractionMenu({ videoId, currentTime, disabled, onAdd, trig
         </DropdownMenuSub>
         <MenuItem icon={ImageIcon} label="Imagem (Em breve)" disabled onClick={() => {}} />
         <MenuItem icon={VideoIcon} label="Vídeo (Em breve)" disabled onClick={() => {}} />
-        <MenuItem icon={LinkIcon} label="Botão com Link" onClick={() => handleAdd('button', 'Botão')} />
+        <MenuItem icon={LinkIcon} label="Botão" onClick={() => handleAdd('button', 'Botão')} />
         <MenuItem icon={Crosshair} label="Hotspot (Em breve)" disabled onClick={() => {}} />
         <MenuItem icon={Zap} label="Quiz" onClick={() => handleAdd('quiz', 'Quiz')} />
         </>

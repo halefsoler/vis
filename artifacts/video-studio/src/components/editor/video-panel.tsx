@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Video, Interaction, InteractionConfig, useCreateInteraction, useDeleteInteraction, useUpdateInteraction } from "@workspace/api-client-react";
-import { Play, Pause, Plus, MousePointer2, Image as ImageIcon, Video as VideoIcon, Link as LinkIcon, Crosshair, Zap, Type, Trash2, Maximize2, AtSign, Phone, ClipboardList } from "lucide-react";
+import { Play, Pause, Plus, MousePointer2, Image as ImageIcon, Video as VideoIcon, Link as LinkIcon, Crosshair, Zap, Type, Trash2, Maximize2, AtSign, Phone, ClipboardList, Eye, X, Grid3x3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from "@/components/ui/dropdown-menu";
@@ -10,8 +10,10 @@ import { getListInteractionsQueryKey } from "@workspace/api-client-react";
 import { format } from "date-fns";
 import { getInteractionMeta, formatTime, VolumeControl } from "./timeline-shared";
 import { TimelineExpanded } from "./timeline-expanded";
+import { VideoPlayer } from "@/components/player/video-player";
 import { AddInteractionMenu } from "./add-interaction-menu";
 import { VideoOverlay } from "./video-overlay";
+import { useConfirm } from "@/components/confirm-dialog";
 
 interface VideoPanelProps {
   video: Video;
@@ -56,6 +58,39 @@ export function VideoPanel({
   const onTimeUpdateRef = useRef(onTimeUpdate);
   const onPlayingChangeRef = useRef(onPlayingChange);
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isFinalPreviewOpen, setIsFinalPreviewOpen] = useState(false);
+  const [showThirdsGrid, setShowThirdsGrid] = useState(false);
+
+  // Token que dispara a prévia da animação: muda ao selecionar outra interação
+  // e ao trocar o efeito de entrada ou de saída dela.
+  const selectedInteraction = interactions.find(i => i.id === selectedId);
+  const selectedDraft = selectedId != null ? liveDrafts?.[selectedId] : undefined;
+  const selectedAnimIn =
+    selectedDraft?.config?.animationIn ?? selectedInteraction?.config?.animationIn ?? 'pop';
+  const selectedAnimOut =
+    selectedDraft?.config?.animationOut ?? selectedInteraction?.config?.animationOut ?? 'fade';
+  const replayToken = `${selectedId}:${selectedAnimIn}:${selectedAnimOut}`;
+
+  // Para cada interação, quando a próxima começa (limita a duração padrão).
+  const nextTimeByInteractionId = useMemo(() => {
+    const ordered = [...interactions].sort((a, b) => a.timeSec - b.timeSec);
+    const map: Record<number, number | null> = {};
+    ordered.forEach((inter, i) => {
+      const next = ordered.slice(i + 1).find(n => n.timeSec > inter.timeSec);
+      map[inter.id] = next ? next.timeSec : null;
+    });
+    return map;
+  }, [interactions]);
+
+  // Esc fecha a versão final
+  useEffect(() => {
+    if (!isFinalPreviewOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsFinalPreviewOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isFinalPreviewOpen]);
   const containerRef = useRef<HTMLDivElement>(null);
   const [blurActiveForIds, setBlurActiveForIds] = useState<Set<number>>(new Set());
 
@@ -139,9 +174,11 @@ export function VideoPanel({
         
         {/* Interaction Overlays */}
         {interactions.map(inter => (
-          <VideoOverlay 
+          <VideoOverlay
             key={inter.id}
             interaction={{ ...inter, ...liveDrafts?.[inter.id], config: { ...inter.config, ...liveDrafts?.[inter.id]?.config } }}
+            nextTimeSec={nextTimeByInteractionId[inter.id]}
+            replayToken={selectedId === inter.id ? replayToken : undefined}
             branding={(video as any).branding}
             currentTime={currentTime}
             isPlaying={isPlaying}
@@ -171,6 +208,16 @@ export function VideoPanel({
           />
         ))}
 
+        {/* Grade da regra dos terços — só orientação visual, não captura clique */}
+        {showThirdsGrid && (
+          <div className="absolute inset-0 pointer-events-none z-10">
+            <div className="absolute inset-y-0 left-1/3 w-px bg-white/40" />
+            <div className="absolute inset-y-0 left-2/3 w-px bg-white/40" />
+            <div className="absolute inset-x-0 top-1/3 h-px bg-white/40" />
+            <div className="absolute inset-x-0 top-2/3 h-px bg-white/40" />
+          </div>
+        )}
+
         {/* Simple Play Overlay if paused */}
         {!isPlaying && (
           <div className="absolute inset-0 bg-background/30 flex items-center justify-center pointer-events-none">
@@ -195,6 +242,30 @@ export function VideoPanel({
           </div>
           
           <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setShowThirdsGrid(g => !g)}
+              className={showThirdsGrid ? "text-foreground bg-accent" : "text-muted-foreground hover:text-foreground hover:bg-accent"}
+              title={showThirdsGrid ? "Ocultar regra dos terços" : "Mostrar regra dos terços"}
+              aria-pressed={showThirdsGrid}
+            >
+              <Grid3x3 className="w-4 h-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => {
+                // Pausa a edição antes de abrir: os dois players tocariam juntos.
+                if (videoRef.current) videoRef.current.pause();
+                onPlayingChange(false);
+                setIsFinalPreviewOpen(true);
+              }}
+              className="text-muted-foreground hover:text-foreground hover:bg-accent"
+              title="Ver como o usuário final"
+            >
+              <Eye className="w-4 h-4" />
+            </Button>
             <Button variant="ghost" size="icon" onClick={() => setIsExpanded(true)} className="text-muted-foreground hover:text-foreground hover:bg-accent" title="Expandir Timeline">
               <Maximize2 className="w-4 h-4" />
             </Button>
@@ -290,6 +361,29 @@ export function VideoPanel({
         onToggleMute={() => setMuted(m => !m)}
         liveDrafts={liveDrafts}
       />
+
+      {/* Versão final: o mesmo player que o espectador usa, sem nada do editor. */}
+      {isFinalPreviewOpen && (
+        <div className="fixed inset-0 z-[100] bg-black">
+          {/* O player ocupa a viewport inteira (é o mesmo de /watch), então os
+              controles do modo ficam flutuando por cima. */}
+          <VideoPlayer videoId={video.id} />
+          <div className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between px-4 py-3 pointer-events-none bg-gradient-to-b from-black/70 to-transparent">
+            <span className="text-sm text-white/80 pointer-events-none">
+              Versão final — é assim que o usuário assiste e interage
+            </span>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setIsFinalPreviewOpen(false)}
+              className="text-white/80 hover:text-white hover:bg-white/10 rounded-full pointer-events-auto"
+              title="Fechar (Esc)"
+            >
+              <X className="w-5 h-5" />
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -343,6 +437,7 @@ function Timeline({ duration, currentTime, interactions, onSeek, onSelectMarker,
 
 
 function InteractionListItem({ interaction, isSelected, onClick }: any) {
+  const confirm = useConfirm();
   const deleteInt = useDeleteInteraction();
   const updateInt = useUpdateInteraction();
   const queryClient = useQueryClient();
@@ -364,10 +459,16 @@ function InteractionListItem({ interaction, isSelected, onClick }: any) {
 
   const handleDelete = async (e: any) => {
     e.stopPropagation();
-    if (confirm("Remover interação?")) {
-      await deleteInt.mutateAsync({ id: interaction.id });
-      queryClient.invalidateQueries({ queryKey: getListInteractionsQueryKey(interaction.videoId) });
-    }
+    const ok = await confirm({
+      title: "Remover interação?",
+      description: `"${interaction.title}" será removida deste vídeo. Não dá para desfazer.`,
+      confirmLabel: "Remover",
+      destructive: true,
+      rememberKey: "delete-interaction",
+    });
+    if (!ok) return;
+    await deleteInt.mutateAsync({ id: interaction.id });
+    queryClient.invalidateQueries({ queryKey: getListInteractionsQueryKey(interaction.videoId) });
   };
 
   return (

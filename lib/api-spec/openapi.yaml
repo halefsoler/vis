@@ -857,10 +857,22 @@ components:
           enum: [pause, pause_blur, blur, skip]
           description: "Ação ao exibir: pausar, pausar + blur, blur sem pausar, ou botão de pular"
         blurDurationSec: { type: ["number", "null"], description: "Duração do blur (ação blur sem pausa), em segundos" }
-        x: { type: number, description: "Left position as percent of canvas (0-100)" }
-        y: { type: number, description: "Top position as percent of canvas (0-100)" }
-        width: { type: number, description: "Width as percent of canvas (0-100)" }
-        height: { type: number, description: "Height as percent of canvas (0-100)" }
+        x: { type: number, description: "Left position as percent of the video frame (0-100)" }
+        y: { type: number, description: "Top position as percent of the video frame (0-100)" }
+        width: { type: number, description: "Width as percent of the video frame (0-100)" }
+        height: { type: number, description: "Height as percent of the video frame (0-100)" }
+        canvasX:
+          type: ["number", "null"]
+          description: "Left position on the editor canvas. Independent from the video frame and unbounded; null falls back to x."
+        canvasY:
+          type: ["number", "null"]
+          description: "Top position on the editor canvas. Independent from the video frame and unbounded; null falls back to y."
+        canvasWidth:
+          type: ["number", "null"]
+          description: "Card width on the editor canvas. Independent from the video frame; null falls back to width."
+        canvasHeight:
+          type: ["number", "null"]
+          description: "Card height on the editor canvas. Independent from the video frame; null falls back to height."
         config:
           $ref: "#/components/schemas/InteractionConfig"
         createdAt: { type: string }
@@ -895,6 +907,21 @@ components:
           type: string
           enum: [pop, slide, fade, none]
         opacity: { type: number, minimum: 10, maximum: 100 }
+        buttonStyle:
+          type: string
+          enum: [rounded, square, text]
+          description: "Aparência do botão da interação: arredondado, quadrado ou texto (link)"
+        buttonRadius:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: "Arredondamento das pontas do botão: 0 = quadrado, 100 = totalmente arredondado"
+        buttonColor:
+          type: string
+          description: "Cor do botão em HEX (#RRGGBB). Sem valor, usa a cor da marca."
+        buttonTextColor:
+          type: string
+          description: "Cor do texto do botão em HEX (#RRGGBB)."
     FormField:
       type: object
       required: [label, fieldType, required]
@@ -925,6 +952,10 @@ components:
         y: { type: number }
         width: { type: number }
         height: { type: number }
+        canvasX: { type: ["number", "null"] }
+        canvasY: { type: ["number", "null"] }
+        canvasWidth: { type: ["number", "null"] }
+        canvasHeight: { type: ["number", "null"] }
         config:
           $ref: "#/components/schemas/InteractionConfig"
     InteractionUpdate:
@@ -942,6 +973,10 @@ components:
         y: { type: number }
         width: { type: number }
         height: { type: number }
+        canvasX: { type: ["number", "null"] }
+        canvasY: { type: ["number", "null"] }
+        canvasWidth: { type: ["number", "null"] }
+        canvasHeight: { type: ["number", "null"] }
         config:
           $ref: "#/components/schemas/InteractionConfig"
     Lead:
@@ -1017,16 +1052,36 @@ components:
         interactionIds:
           type: array
           items: { type: integer }
+        canvasX:
+          type: ["number", "null"]
+          description: "Posição da nota no canvas do editor; nulo se o comentário não foi fixado."
+        canvasY:
+          type: ["number", "null"]
+          description: "Posição da nota no canvas do editor; nulo se o comentário não foi fixado."
+        timeSec:
+          type: ["number", "null"]
+          description: "Momento do vídeo em que o comentário foi escrito."
         createdAt: { type: string }
     CommentInput:
       type: object
       required: [author, body]
       properties:
         author: { type: string, minLength: 1 }
-        body: { type: string, minLength: 1 }
+        # Vazio é permitido: a nota do canvas nasce em branco e o texto é
+        # escrito no próprio card depois de fixada.
+        body: { type: string }
         interactionIds:
           type: array
           items: { type: integer }
+        canvasX:
+          type: ["number", "null"]
+          description: "Posição da nota no canvas do editor; nulo se o comentário não foi fixado."
+        canvasY:
+          type: ["number", "null"]
+          description: "Posição da nota no canvas do editor; nulo se o comentário não foi fixado."
+        timeSec:
+          type: ["number", "null"]
+          description: "Momento do vídeo em que o comentário foi escrito."
     CommentUpdate:
       type: object
       properties:
@@ -1034,6 +1089,15 @@ components:
         interactionIds:
           type: array
           items: { type: integer }
+        canvasX:
+          type: ["number", "null"]
+          description: "Posição da nota no canvas do editor; nulo se o comentário não foi fixado."
+        canvasY:
+          type: ["number", "null"]
+          description: "Posição da nota no canvas do editor; nulo se o comentário não foi fixado."
+        timeSec:
+          type: ["number", "null"]
+          description: "Momento do vídeo em que o comentário foi escrito."
     FormTemplate:
       type: object
       required: [id, name, config, createdAt]

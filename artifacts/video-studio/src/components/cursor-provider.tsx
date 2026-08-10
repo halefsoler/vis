@@ -60,10 +60,27 @@ export function CursorProvider({ children }: { children: React.ReactNode }) {
     }
     const c = cursorSvgUrl(color);
     // Só no estúdio (html.vis-cursor). O player público mantém o cursor nativo.
+    // O seletor cobre todo elemento: sem o `*`, qualquer regra própria de cursor
+    // (inputs, cursor-default, alças do canvas) devolvia o ponteiro do sistema e
+    // o ponteiro custom parecia existir só em menus. As exceções abaixo mantêm
+    // os cursores que comunicam função (texto, redimensionar, arrastar).
     el.textContent = `
-      html.vis-cursor, html.vis-cursor body { cursor: ${c}, auto; }
+      html.vis-cursor, html.vis-cursor body, html.vis-cursor * { cursor: ${c}, auto; }
       html.vis-cursor a, html.vis-cursor button, html.vis-cursor [role="button"],
-      html.vis-cursor .cursor-pointer, html.vis-cursor label { cursor: ${c}, pointer; }
+      html.vis-cursor .cursor-pointer, html.vis-cursor label,
+      html.vis-cursor [role="menuitem"], html.vis-cursor [role="option"],
+      html.vis-cursor summary { cursor: ${c}, pointer; }
+      html.vis-cursor input:not([type="button"]):not([type="submit"]):not([type="checkbox"]):not([type="radio"]),
+      html.vis-cursor textarea,
+      html.vis-cursor [contenteditable="true"] { cursor: text; }
+      html.vis-cursor [class*="cursor-grab"] { cursor: grab; }
+      html.vis-cursor [class*="cursor-grabbing"] { cursor: grabbing; }
+      html.vis-cursor [class*="cursor-ew-resize"] { cursor: ew-resize; }
+      html.vis-cursor [class*="cursor-ns-resize"] { cursor: ns-resize; }
+      html.vis-cursor [class*="cursor-nwse-resize"] { cursor: nwse-resize; }
+      html.vis-cursor [class*="cursor-nesw-resize"] { cursor: nesw-resize; }
+      html.vis-cursor [class*="cursor-col-resize"] { cursor: col-resize; }
+      html.vis-cursor [class*="cursor-not-allowed"], html.vis-cursor :disabled { cursor: not-allowed; }
     `;
   }, [color, enabled]);
 

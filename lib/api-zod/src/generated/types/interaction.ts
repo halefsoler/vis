@@ -25,14 +25,34 @@ export interface Interaction {
      * @nullable
      */
   blurDurationSec?: number | null;
-  /** Left position as percent of canvas (0-100) */
+  /** Left position as percent of the video frame (0-100) */
   x: number;
-  /** Top position as percent of canvas (0-100) */
+  /** Top position as percent of the video frame (0-100) */
   y: number;
-  /** Width as percent of canvas (0-100) */
+  /** Width as percent of the video frame (0-100) */
   width: number;
-  /** Height as percent of canvas (0-100) */
+  /** Height as percent of the video frame (0-100) */
   height: number;
+  /**
+     * Left position on the editor canvas. Independent from the video frame and unbounded; null falls back to x.
+     * @nullable
+     */
+  canvasX?: number | null;
+  /**
+     * Top position on the editor canvas. Independent from the video frame and unbounded; null falls back to y.
+     * @nullable
+     */
+  canvasY?: number | null;
+  /**
+     * Card width on the editor canvas. Independent from the video frame; null falls back to width.
+     * @nullable
+     */
+  canvasWidth?: number | null;
+  /**
+     * Card height on the editor canvas. Independent from the video frame; null falls back to height.
+     * @nullable
+     */
+  canvasHeight?: number | null;
   config: InteractionConfig;
   createdAt: string;
 }

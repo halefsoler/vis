@@ -24,5 +24,13 @@ export interface InteractionInput {
   y?: number;
   width?: number;
   height?: number;
+  /** @nullable */
+  canvasX?: number | null;
+  /** @nullable */
+  canvasY?: number | null;
+  /** @nullable */
+  canvasWidth?: number | null;
+  /** @nullable */
+  canvasHeight?: number | null;
   config?: InteractionConfig;
 }

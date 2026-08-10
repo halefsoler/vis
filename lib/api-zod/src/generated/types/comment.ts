@@ -12,5 +12,20 @@ export interface Comment {
   author: string;
   body: string;
   interactionIds: number[];
+  /**
+     * Posição da nota no canvas do editor; nulo se o comentário não foi fixado.
+     * @nullable
+     */
+  canvasX?: number | null;
+  /**
+     * Posição da nota no canvas do editor; nulo se o comentário não foi fixado.
+     * @nullable
+     */
+  canvasY?: number | null;
+  /**
+     * Momento do vídeo em que o comentário foi escrito.
+     * @nullable
+     */
+  timeSec?: number | null;
   createdAt: string;
 }

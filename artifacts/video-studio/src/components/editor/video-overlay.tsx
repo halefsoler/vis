@@ -8,6 +8,13 @@ import { ScaledContent } from "@/components/scaled-content";
 
 interface VideoOverlayProps {
   interaction: Interaction;
+  /** Início da próxima interação, usado para não empilhar cards no quadro. */
+  nextTimeSec?: number | null;
+  /**
+   * Muda de valor para reproduzir a animação: o card sai com a animação de
+   * saída e volta com a de entrada, para o usuário ver o efeito escolhido.
+   */
+  replayToken?: string;
   branding?: Branding;
   currentTime: number;
   isPlaying: boolean;
@@ -22,6 +29,8 @@ interface VideoOverlayProps {
 
 export function VideoOverlay({
   interaction,
+  nextTimeSec,
+  replayToken,
   branding,
   currentTime,
   isPlaying,
@@ -50,12 +59,33 @@ export function VideoOverlay({
     }
   }, [interaction.x, interaction.y, interaction.width, interaction.height]);
 
+  // Reprodução da animação sob demanda (ao selecionar ou trocar o efeito)
+  const [replaySeq, setReplaySeq] = useState(0);
+  const [replayExiting, setReplayExiting] = useState(false);
+  const lastReplayToken = useRef(replayToken);
+  useEffect(() => {
+    if (replayToken === undefined || replayToken === lastReplayToken.current) return;
+    lastReplayToken.current = replayToken;
+    setReplayExiting(true);
+    const t = setTimeout(() => {
+      setReplayExiting(false);
+      // Trocar a chave remonta o card e a animação de entrada roda de novo.
+      setReplaySeq(s => s + 1);
+    }, 320);
+    return () => clearTimeout(t);
+  }, [replayToken]);
+
   const action = interaction.action || (interaction.pauseOnShow ? 'pause' : 'blur'); // Fallback para antigo pauseOnShow
   
   // Determine visibility
   let endTime = interaction.endTimeSec || (interaction.timeSec + 8);
   if (action === 'blur') {
     endTime = interaction.timeSec + (interaction.blurDurationSec ?? 5);
+  }
+  // Sem fim explícito, a interação some quando a próxima começa — senão duas
+  // marcadas em tempos diferentes apareceriam empilhadas no quadro.
+  if (!interaction.endTimeSec && nextTimeSec != null && nextTimeSec > interaction.timeSec) {
+    endTime = Math.min(endTime, nextTimeSec - 0.05);
   }
   const isVisibleTime = currentTime >= interaction.timeSec && currentTime <= endTime;
   const isVisible = isVisibleTime && !dismissed;
@@ -190,7 +220,7 @@ export function VideoOverlay({
   } as React.CSSProperties;
 
   const getAnimClass = () => {
-    if (isExiting) {
+    if (isExiting || replayExiting) {
       switch(config.animationOut || 'fade') {
         case 'pop': return 'animate-out zoom-out-95 duration-300 ease-in-out';
         case 'slide': return 'animate-out slide-out-to-bottom-4 duration-300 ease-in-out';
@@ -211,6 +241,7 @@ export function VideoOverlay({
 
   return (
     <div
+      key={replaySeq}
       className={`absolute flex flex-col group overflow-visible pointer-events-auto ${isSelected ? 'z-30 shadow-2xl' : 'z-20 shadow-xl'} ${animClass}`}
       style={{
         left: `${Math.max(0, Math.min(100 - pos.w, pos.x))}%`,
@@ -221,14 +252,22 @@ export function VideoOverlay({
       }}
       onClick={(e) => { e.stopPropagation(); onSelect(); }}
     >
-      <div 
-        className={`w-full h-full flex flex-col relative ${isChromeless ? 'overflow-visible border border-dashed' : 'bg-[var(--bg)] border overflow-hidden'}`}
+      <div
+        className={`w-full h-full flex flex-col relative ${isChromeless ? 'overflow-visible border border-dashed' : 'border overflow-hidden'}`}
         style={{
           borderRadius: 'var(--radius)',
           borderColor: isSelected ? 'var(--primary)' : (isChromeless ? 'transparent' : 'rgba(255,255,255,0.1)'),
           boxShadow: isSelected && !isChromeless ? `0 0 0 1px var(--primary)` : 'none'
         }}
       >
+        {/* Fundo do card: a opacidade vive aqui, numa camada atrás do conteúdo,
+            para que os textos continuem legíveis com o card translúcido. */}
+        {!isChromeless && (
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{ background: 'var(--bg)', opacity: cardOpacity / 100 }}
+          />
+        )}
         {/* Top Move Handle */}
         <div 
           className="absolute top-0 left-0 right-0 h-6 cursor-move flex items-center justify-center bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity z-10"
@@ -238,7 +277,7 @@ export function VideoOverlay({
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-hidden relative" style={{ color: 'var(--text)', opacity: cardOpacity / 100 }}>
+        <div className="flex-1 overflow-hidden relative" style={{ color: 'var(--text)' }}>
           <ScaledContent>
             {interaction.kind === 'quiz' ? (
               <QuizPreview config={config} interaction={interaction} isEditable={false} />
@@ -250,8 +289,10 @@ export function VideoOverlay({
           </ScaledContent>
         </div>
 
-        {/* Dismiss Button or Skip Button */}
-        {action === 'skip' ? (
+        {/* Botão "Pular": faz parte da interação (ação skip) e por isso aparece
+            no preview. O antigo "X" de dispensar era só do editor e saiu — a
+            única alça do card aqui é o canto de redimensionar. */}
+        {action === 'skip' && (
           <Button
             size="sm"
             className="absolute -top-3 -right-3 h-7 px-3 text-xs rounded-full bg-[var(--bg)] border border-white/10 shadow-xl opacity-0 group-hover:opacity-100 transition-opacity hover:scale-105 z-20"
@@ -263,15 +304,6 @@ export function VideoOverlay({
             }}
           >
             Pular
-          </Button>
-        ) : (
-          <Button 
-            variant="secondary" 
-            size="icon" 
-            className="absolute -top-3 -right-3 w-7 h-7 rounded-full bg-[var(--bg)] border border-white/10 shadow-xl opacity-0 group-hover:opacity-100 transition-opacity hover:scale-110 z-20"
-            onClick={(e) => { e.stopPropagation(); setDismissed(true); }}
-          >
-            <X className="w-3.5 h-3.5" />
           </Button>
         )}
 

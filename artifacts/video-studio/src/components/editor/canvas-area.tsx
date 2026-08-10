@@ -3,10 +3,48 @@ import { Video, Interaction, Branding, useUpdateInteraction } from "@workspace/a
 import { InteractionNode } from "./interaction-node";
 import { useQueryClient } from "@tanstack/react-query";
 import { getListInteractionsQueryKey } from "@workspace/api-client-react";
-import { MousePointer2, Hand, ChevronDown, Minus, Plus, Maximize } from "lucide-react";
+import { MousePointer2, Hand, ChevronDown, Minus, Plus, Maximize, Undo2, Redo2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 
 import { AddInteractionMenu } from "./add-interaction-menu";
+import { CommentNote } from "./comment-note";
+import {
+  useListComments,
+  useCreateComment,
+  useUpdateComment,
+  useDeleteComment,
+  getListCommentsQueryKey,
+} from "@workspace/api-client-react";
+import type { NewCommentDraft } from "./new-comment-dialog";
+
+/**
+ * Caixa do card no canvas. É independente da do preview do vídeo: enquanto o
+ * card nunca foi ajustado aqui, os campos canvas* são nulos e os valores do
+ * preview servem de ponto de partida.
+ */
+interface CanvasBox { x: number; y: number; w: number; h: number }
+
+function canvasBox(inter: Interaction): CanvasBox {
+  return {
+    x: inter.canvasX ?? inter.x,
+    y: inter.canvasY ?? inter.y,
+    w: inter.canvasWidth ?? inter.width,
+    h: inter.canvasHeight ?? inter.height,
+  };
+}
+
+/** Diz se o elemento ainda tem para onde rolar no sentido do gesto. */
+function canScrollBy(el: HTMLElement, deltaX: number, deltaY: number): boolean {
+  const vertical = Math.abs(deltaY) >= Math.abs(deltaX);
+  if (vertical) {
+    const max = el.scrollHeight - el.clientHeight;
+    if (max <= 1) return false;
+    return deltaY < 0 ? el.scrollTop > 0 : el.scrollTop < max - 1;
+  }
+  const max = el.scrollWidth - el.clientWidth;
+  if (max <= 1) return false;
+  return deltaX < 0 ? el.scrollLeft > 0 : el.scrollLeft < max - 1;
+}
 
 interface CanvasAreaProps {
   video: Video;
@@ -18,9 +56,13 @@ interface CanvasAreaProps {
   onOpenComments: () => void;
   liveDrafts?: Record<number, Partial<Interaction>>;
   onLiveChange?: (id: number, draft: Partial<Interaction> | null) => void;
+  /** Rascunho aguardando o clique que fixa a nota no canvas. */
+  pendingComment?: NewCommentDraft | null;
+  /** Avisa que o rascunho foi fixado (ou cancelado, com null). */
+  onPendingCommentResolved?: (placed: boolean) => void;
 }
 
-export function CanvasArea({ video, branding, interactions, selectedId, currentTime, onSelect, onOpenComments, liveDrafts, onLiveChange }: CanvasAreaProps) {
+export function CanvasArea({ video, branding, interactions, selectedId, currentTime, onSelect, onOpenComments, liveDrafts, onLiveChange, pendingComment, onPendingCommentResolved }: CanvasAreaProps) {
   const outerRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const updateInteraction = useUpdateInteraction();
@@ -90,10 +132,14 @@ export function CanvasArea({ video, branding, interactions, selectedId, currentT
           return newScale;
         });
       } else {
-        // Pan everywhere on the canvas, except inside scrollable node content
+        // Panorâmica em qualquer ponto do canvas. O conteúdo rolável de um card
+        // só fica com o gesto se realmente puder rolar naquela direção — assim
+        // dois dedos no trackpad sempre navegam o canvas, mesmo sobre um card.
         const target = e.target as Element;
         const scrollable = target.closest('[data-node-scroll="true"]');
-        if (!scrollable) {
+        const consumesGesture =
+          scrollable instanceof HTMLElement && canScrollBy(scrollable, e.deltaX, e.deltaY);
+        if (!consumesGesture) {
           e.preventDefault();
           setPan(prev => ({
             x: prev.x - e.deltaX,
@@ -111,6 +157,11 @@ export function CanvasArea({ video, branding, interactions, selectedId, currentT
   const lastMousePos = useRef({ x: 0, y: 0 });
 
   const handlePointerDown = (e: React.PointerEvent) => {
+    if (pendingComment) {
+      // No modo de fixar, o clique no canvas define onde a nota entra.
+      void placePendingComment(e.clientX, e.clientY);
+      return;
+    }
     if (effectivePanMode) {
       isDraggingCanvas.current = true;
       lastMousePos.current = { x: e.clientX, y: e.clientY };
@@ -175,9 +226,10 @@ export function CanvasArea({ video, branding, interactions, selectedId, currentT
     
     const node = interactions.find(n => n.id === originId);
     if (!node) return;
-    
-    const startX = node.x + node.width;
-    const startY = node.y + (node.height / 2);
+
+    const nodeBox = canvasBox(node);
+    const startX = nodeBox.x + nodeBox.w;
+    const startY = nodeBox.y + (nodeBox.h / 2);
 
     const target = e.currentTarget;
     target.setPointerCapture(e.pointerId);
@@ -264,28 +316,192 @@ export function CanvasArea({ video, branding, interactions, selectedId, currentT
     window.addEventListener('keydown', onKeyDown);
   };
 
-  const handleUpdateBox = (id: number, x: number, y: number, w: number, h: number) => {
+  // Histórico de mover/redimensionar no canvas. Guarda a caixa antes e depois
+  // de cada gesto; desfazer/refazer é só regravar uma das duas.
+  type BoxChange = { id: number; before: CanvasBox; after: CanvasBox };
+  const undoStack = useRef<BoxChange[]>([]);
+  const redoStack = useRef<BoxChange[]>([]);
+  // Espelha o tamanho das pilhas em estado para os botões acompanharem.
+  const [historyCounts, setHistoryCounts] = useState({ undo: 0, redo: 0 });
+  const bumpHistory = () =>
+    setHistoryCounts({ undo: undoStack.current.length, redo: redoStack.current.length });
+
+  // --- Comentários fixados no canvas ---
+  const { data: comments = [] } = useListComments(video.id, {
+    query: { queryKey: getListCommentsQueryKey(video.id) },
+  });
+  const createComment = useCreateComment();
+  const updateComment = useUpdateComment();
+  const deleteComment = useDeleteComment();
+  const refreshComments = () =>
+    queryClient.invalidateQueries({ queryKey: getListCommentsQueryKey(video.id) });
+
+  const placedComments = comments.filter(c => c.canvasX != null && c.canvasY != null);
+
+  /** Converte um clique da tela em coordenadas do canvas (em %). */
+  const pointToCanvasPercent = (clientX: number, clientY: number) => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect || rect.width === 0 || rect.height === 0) return null;
+    return {
+      x: ((clientX - rect.left) / rect.width) * 100,
+      y: ((clientY - rect.top) / rect.height) * 100,
+    };
+  };
+
+  const placePendingComment = async (clientX: number, clientY: number) => {
+    if (!pendingComment) return;
+    const point = pointToCanvasPercent(clientX, clientY);
+    if (!point) return;
+    try {
+      await createComment.mutateAsync({
+        id: video.id,
+        data: {
+          author: pendingComment.author,
+          // O texto é escrito no próprio card, depois de fixado.
+          body: pendingComment.body,
+          timeSec: pendingComment.timeSec,
+          canvasX: point.x,
+          canvasY: point.y,
+          interactionIds: [],
+        },
+      });
+      await refreshComments();
+      onPendingCommentResolved?.(true);
+    } catch (e) {
+      console.error(e);
+      onPendingCommentResolved?.(false);
+    }
+  };
+
+  const moveComment = async (id: number, x: number, y: number) => {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    await updateComment.mutateAsync({ id, data: { canvasX: x, canvasY: y } });
+    await refreshComments();
+  };
+
+  const editCommentBody = async (id: number, body: string) => {
+    await updateComment.mutateAsync({ id, data: { body } });
+    await refreshComments();
+  };
+
+  const toggleCommentLink = async (id: number, interactionId: number) => {
+    const comment = comments.find(c => c.id === id);
+    if (!comment) return;
+    const current = comment.interactionIds ?? [];
+    const next = current.includes(interactionId)
+      ? current.filter(i => i !== interactionId)
+      : [...current, interactionId];
+    await updateComment.mutateAsync({ id, data: { interactionIds: next } });
+    await refreshComments();
+  };
+
+  const removeComment = async (id: number) => {
+    await deleteComment.mutateAsync({ id });
+    await refreshComments();
+  };
+
+  // Esc cancela o modo de fixar
+  useEffect(() => {
+    if (!pendingComment) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onPendingCommentResolved?.(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [pendingComment, onPendingCommentResolved]);
+
+  const applyBox = useCallback(
+    async (id: number, box: CanvasBox) => {
+      await updateInteraction.mutateAsync({
+        id,
+        data: { canvasX: box.x, canvasY: box.y, canvasWidth: box.w, canvasHeight: box.h },
+      });
+      await queryClient.invalidateQueries({ queryKey: getListInteractionsQueryKey(video.id) });
+      onLiveChange?.(id, null);
+    },
+    [updateInteraction, queryClient, video.id, onLiveChange],
+  );
+
+  const undo = useCallback(() => {
+    const entry = undoStack.current.pop();
+    if (!entry) return;
+    redoStack.current.push(entry);
+    bumpHistory();
+    void applyBox(entry.id, entry.before);
+  }, [applyBox]);
+
+  const redo = useCallback(() => {
+    const entry = redoStack.current.pop();
+    if (!entry) return;
+    undoStack.current.push(entry);
+    bumpHistory();
+    void applyBox(entry.id, entry.after);
+  }, [applyBox]);
+
+  const handleUpdateBox = (id: number, x: number, y: number, w: number, h: number, from?: CanvasBox) => {
+    // Guarda: um valor inválido aqui gravaria null no banco e "perderia" o card.
+    if (![x, y, w, h].every(Number.isFinite)) {
+      console.warn('[canvas] caixa inválida ignorada', { id, x, y, w, h });
+      return;
+    }
     if (updateTimeout.current) clearTimeout(updateTimeout.current);
-    
+
+    // A caixa anterior vem do próprio gesto; o cache é só o plano B.
+    const inter = interactions.find(i => i.id === id);
+    const before = from ?? (inter ? canvasBox(inter) : null);
+
     updateTimeout.current = setTimeout(() => {
+      const after: CanvasBox = { x, y, w, h };
+      // Grava só nos campos do canvas: a caixa no preview do vídeo é outra e
+      // não deve mudar porque o card foi reorganizado ou redimensionado aqui.
       updateInteraction.mutateAsync({
         id,
-        data: { x, y, width: w, height: h }
+        data: { canvasX: x, canvasY: y, canvasWidth: w, canvasHeight: h }
       }).then(async () => {
         await queryClient.invalidateQueries({ queryKey: getListInteractionsQueryKey(video.id) });
         // Servidor já tem a posição: descarta o rascunho ao vivo
         onLiveChange?.(id, null);
+
+        const moved =
+          before &&
+          (before.x !== after.x || before.y !== after.y ||
+           before.w !== after.w || before.h !== after.h);
+        if (moved) {
+          undoStack.current.push({ id, before, after });
+          // Um passo novo invalida o caminho de refazer, como em qualquer editor.
+          redoStack.current = [];
+          if (undoStack.current.length > 50) undoStack.current.shift();
+          bumpHistory();
+        }
       });
     }, 500);
   };
 
+  // Cmd/Ctrl+Z desfaz; com Shift (ou Ctrl+Y) refaz.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod) return;
+      const key = e.key.toLowerCase();
+      if (key === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      } else if (key === 'y') {
+        e.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [undo, redo]);
+
   // Posições ao vivo durante drag/resize, para os conectores seguirem o card imediatamente
   const [liveBoxes, setLiveBoxes] = useState<Record<number, { x: number; y: number; w: number; h: number }>>({});
   const handleLiveBoxChange = (id: number, box: { x: number; y: number; w: number; h: number } | null) => {
-    // Espelha o arrasto do card no preview do vídeo em tempo real
-    if (box) {
-      onLiveChange?.(id, { x: box.x, y: box.y, width: box.w, height: box.h });
-    }
+    // Nada é espelhado no preview: posição e tamanho são próprios de cada lado.
     setLiveBoxes(prev => {
       if (box === null) {
         if (!(id in prev)) return prev;
@@ -305,7 +521,8 @@ export function CanvasArea({ video, branding, interactions, selectedId, currentT
         const id = Number(idStr);
         const inter = interactions.find(i => i.id === id);
         const box = prev[id];
-        if (!inter || (inter.x === box.x && inter.y === box.y && inter.width === box.w && inter.height === box.h)) {
+        const cb = inter ? canvasBox(inter) : null;
+        if (!inter || !cb || (cb.x === box.x && cb.y === box.y && cb.w === box.w && cb.h === box.h)) {
           delete next[id];
           changed = true;
         }
@@ -314,11 +531,17 @@ export function CanvasArea({ video, branding, interactions, selectedId, currentT
     });
   }, [interactions]);
 
+  // No canvas os cards usam a caixa do canvas, não a do preview.
   const sortedInteractions = [...interactions]
     .sort((a, b) => a.timeSec - b.timeSec)
     .map(inter => {
-      const live = liveBoxes[inter.id];
-      return live ? { ...inter, x: live.x, y: live.y, width: live.w, height: live.h } : inter;
+      const box = liveBoxes[inter.id] ?? canvasBox(inter);
+      return {
+        ...inter,
+        x: box.x, y: box.y, width: box.w, height: box.h,
+        // A caixa do preview segue junto: é nela que a regra dos terços atua.
+        previewBox: { x: inter.x, y: inter.y, w: inter.width, h: inter.height },
+      };
     });
 
   return (
@@ -332,7 +555,13 @@ export function CanvasArea({ video, branding, interactions, selectedId, currentT
         backgroundImage: 'radial-gradient(hsl(var(--muted-foreground) / 0.15) 1px, transparent 1px)',
         backgroundSize: `${24 * scale}px ${24 * scale}px`,
         backgroundPosition: `${pan.x}px ${pan.y}px`,
-        cursor: effectivePanMode ? (isDraggingCanvas.current ? 'grabbing' : 'grab') : 'default'
+        // Sem valor inline no modo seleção: estilo inline venceria a folha do
+        // ponteiro customizado e devolveria a seta do sistema dentro do canvas.
+        ...(pendingComment
+          ? { cursor: 'crosshair' }
+          : effectivePanMode
+            ? { cursor: isDraggingCanvas.current ? 'grabbing' : 'grab' }
+            : {}),
       }}
     >
       <div 
@@ -368,6 +597,22 @@ export function CanvasArea({ video, branding, interactions, selectedId, currentT
         </DropdownMenu>
 
         <button
+          onClick={undo}
+          disabled={historyCounts.undo === 0}
+          className="px-3 h-full flex items-center justify-center transition-colors border-r border-border text-muted-foreground hover:text-foreground hover:bg-accent/50 disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+          title="Desfazer (⌘Z)"
+        >
+          <Undo2 className="w-4 h-4" />
+        </button>
+        <button
+          onClick={redo}
+          disabled={historyCounts.redo === 0}
+          className="px-3 h-full flex items-center justify-center transition-colors border-r border-border text-muted-foreground hover:text-foreground hover:bg-accent/50 disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+          title="Refazer (⇧⌘Z)"
+        >
+          <Redo2 className="w-4 h-4" />
+        </button>
+        <button
           onClick={() => setIsPanMode(false)}
           className={`px-3 h-full flex items-center justify-center transition-colors border-r border-border ${!isPanMode ? 'bg-accent text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-accent/50'}`}
           title="Modo Seleção"
@@ -400,10 +645,12 @@ export function CanvasArea({ video, branding, interactions, selectedId, currentT
         )}
 
         {/* Connection Lines & Add Buttons */}
-        <svg 
-          className="absolute inset-0 w-full h-full pointer-events-none" 
-          viewBox="0 0 100 100" 
+        <svg
+          className="absolute inset-0 w-full h-full pointer-events-none"
+          viewBox="0 0 100 100"
           preserveAspectRatio="none"
+          // Cards podem ficar fora de 0-100: os conectores precisam desenhar lá.
+          style={{ overflow: 'visible' }}
         >
           <style>{`
             @keyframes line-flow {
@@ -472,6 +719,34 @@ export function CanvasArea({ video, branding, interactions, selectedId, currentT
           )}
         </svg>
 
+        {/* Linhas dos comentários até os cards vinculados */}
+        <svg
+          className="absolute inset-0 w-full h-full pointer-events-none"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          style={{ overflow: 'visible' }}
+        >
+          {placedComments.flatMap(comment =>
+            (comment.interactionIds ?? []).map(interId => {
+              const target = sortedInteractions.find(i => i.id === interId);
+              if (!target) return null;
+              return (
+                <line
+                  key={`comment-${comment.id}-${interId}`}
+                  x1={comment.canvasX ?? 0}
+                  y1={comment.canvasY ?? 0}
+                  x2={target.x + target.width / 2}
+                  y2={target.y + target.height / 2}
+                  stroke="rgba(251, 191, 36, 0.7)"
+                  strokeWidth={1.5 / scale}
+                  strokeDasharray="3 4"
+                  vectorEffect="non-scaling-stroke"
+                />
+              );
+            }),
+          )}
+        </svg>
+
         {/* Floating Add Buttons */}
         {sortedInteractions.length > 0 && (
           <div className="absolute inset-0 w-full h-full pointer-events-none">
@@ -519,19 +794,41 @@ export function CanvasArea({ video, branding, interactions, selectedId, currentT
         )}
 
         {/* Render ALL interactions */}
-        {sortedInteractions.map((inter) => (
-          <InteractionNode 
+        {sortedInteractions.map((inter) => {
+          // O rascunho ao vivo do preview não pode trazer a caixa: ela é do
+          // quadro do vídeo e moveria/redimensionaria o card daqui junto.
+          const {
+            x: _dx, y: _dy, width: _dw, height: _dh, ...draft
+          } = liveDrafts?.[inter.id] ?? {};
+          return (
+          <InteractionNode
             key={inter.id}
-            interaction={{ ...inter, ...liveDrafts?.[inter.id], config: { ...inter.config, ...liveDrafts?.[inter.id]?.config } }}
+            interaction={{ ...inter, ...draft, config: { ...inter.config, ...draft.config } }}
+            previewBox={inter.previewBox}
             branding={branding}
             containerRef={containerRef}
             isSelected={selectedId === inter.id}
-            onUpdateBox={(x, y, w, h) => handleUpdateBox(inter.id, x, y, w, h)}
+            onUpdateBox={(x, y, w, h, from) => handleUpdateBox(inter.id, x, y, w, h, from)}
             onSelect={() => onSelect(inter.id)}
             onDragConnectStart={handleDragConnectStart}
             onLiveBoxChange={handleLiveBoxChange}
             onOpenComments={onOpenComments}
             onLiveChange={onLiveChange}
+          />
+          );
+        })}
+
+        {/* Notas de comentário fixadas */}
+        {placedComments.map(comment => (
+          <CommentNote
+            key={comment.id}
+            comment={comment}
+            scale={scale}
+            containerRef={containerRef}
+            onMove={(x, y) => void moveComment(comment.id, x, y)}
+            onBodyChange={body => void editCommentBody(comment.id, body)}
+            onToggleLink={interId => void toggleCommentLink(comment.id, interId)}
+            onDelete={() => void removeComment(comment.id)}
           />
         ))}
 

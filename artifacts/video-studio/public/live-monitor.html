@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>VIS Live — prévia</title>
+    <!--
+      Página estática de propósito: esta janela é preenchida pela aba do
+      estúdio, que injeta o painel direto no DOM daqui. Carregar o app inteiro
+      só para servir de casca traria tema, react-query, fila de upload e o
+      overlay de erro do dev server para uma janela que não precisa de nada
+      disso.
+    -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #09090b;
+        color: #a1a1aa;
+        font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      }
+      #vis-monitor-placeholder {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        padding: 32px;
+        text-align: center;
+      }
+      h1 {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 500;
+        color: #fafafa;
+      }
+      p {
+        margin: 0;
+        max-width: 360px;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      strong {
+        color: #fafafa;
+        font-weight: 500;
+      }
+      svg {
+        color: #52525b;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="vis-monitor-placeholder">
+      <svg
+        width="40"
+        height="40"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <rect x="2" y="3" width="20" height="14" rx="2" />
+        <path d="m10 8 5 3-5 3z" />
+        <path d="M8 21h8M12 17v4" />
+      </svg>
+      <h1>Prévia da Live</h1>
+      <p>
+        Esta janela é preenchida pela aba do estúdio. Volte para a Live e use
+        <strong>Reabrir prévia</strong> para trazer a imagem de volta para cá.
+      </p>
+    </div>
+  </body>
+</html>

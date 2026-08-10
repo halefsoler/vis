@@ -173,6 +173,10 @@ router.post("/videos/:id/comments", async (req, res): Promise<void> => {
       author: parsed.data.author,
       body: parsed.data.body,
       interactionIds: parsed.data.interactionIds ?? [],
+      // Posição no canvas e momento do vídeo (nulos em comentários da lista).
+      canvasX: parsed.data.canvasX ?? null,
+      canvasY: parsed.data.canvasY ?? null,
+      timeSec: parsed.data.timeSec ?? null,
     })
     .returning();
   res.status(201).json(CreateCommentResponse.parse(ser(comment!)));

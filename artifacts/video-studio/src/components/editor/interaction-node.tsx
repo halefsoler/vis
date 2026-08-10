@@ -14,6 +14,7 @@ import { FORM_PRESETS, BLANK_FORM_PRESET, FormPreset } from "./form-presets";
 import { safeHttpUrl } from "@/lib/safe-url";
 import { ScaledContent } from "@/components/scaled-content";
 import { cn } from "@/lib/utils";
+import { BUTTON_STYLES, DEFAULT_BUTTON_RADIUS, buttonShape } from "@/lib/button-style";
 
 // --- Inline Editable Component ---
 function InlineEditableText({ 
@@ -98,15 +99,132 @@ function ContextualPopover({ children, icon: Icon = Settings2, title }: any) {
 
 interface InteractionNodeProps {
   interaction: Interaction;
+  /** Caixa do card no quadro do vídeo (o card do canvas usa a sua própria). */
+  previewBox?: { x: number; y: number; w: number; h: number };
   branding?: Branding;
   containerRef: React.RefObject<HTMLDivElement | null>;
   isSelected: boolean;
-  onUpdateBox: (x: number, y: number, w: number, h: number) => void;
+  onUpdateBox: (
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    from?: { x: number; y: number; w: number; h: number },
+  ) => void;
   onSelect: () => void;
   onLiveBoxChange?: (id: number, box: { x: number; y: number; w: number; h: number } | null) => void;
   onDragConnectStart?: (e: React.PointerEvent, id: number) => void;
   onOpenComments?: () => void;
   onLiveChange?: (id: number, draft: Partial<Interaction> | null) => void;
+}
+
+/**
+ * Regra dos terços: centra a caixa no quadrante escolhido do quadro do vídeo.
+ * `col` e `row` vão de 0 a 2 (esquerda→direita, topo→base).
+ */
+export function thirdsPosition(
+  col: number,
+  row: number,
+  box: { w: number; h: number },
+): { x: number; y: number } {
+  const third = 100 / 3;
+  const centerX = third * col + third / 2;
+  const centerY = third * row + third / 2;
+  // O card não pode vazar do quadro: a caixa é grande em relação ao terço.
+  const clamp = (v: number, size: number) => Math.max(0, Math.min(100 - size, v));
+  return {
+    x: clamp(centerX - box.w / 2, box.w),
+    y: clamp(centerY - box.h / 2, box.h),
+  };
+}
+
+/** Cor por seletor nativo ou HEX digitado — os dois editam o mesmo valor. */
+function ColorField({
+  label,
+  value,
+  placeholder,
+  onChange,
+  onCommit,
+}: {
+  label: string;
+  value: string;
+  placeholder?: string;
+  onChange: (hex: string) => void;
+  onCommit: (hex: string) => void;
+}) {
+  const isValidHex = (v: string) => /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v);
+  return (
+    <div className="space-y-1.5">
+      <label className="text-xs text-white/70">{label}</label>
+      <div className="flex items-center gap-2">
+        <input
+          type="color"
+          value={isValidHex(value) ? value : "#7c5cfc"}
+          onChange={e => onChange(e.target.value)}
+          onBlur={e => onCommit(e.target.value)}
+          className="h-8 w-10 shrink-0 rounded-md border border-white/10 bg-black/20 p-1"
+          aria-label={`${label} — seletor de cores`}
+        />
+        <Input
+          value={value}
+          placeholder={placeholder || "#RRGGBB"}
+          onChange={e => onChange(e.target.value)}
+          onBlur={e => {
+            const v = e.target.value.trim();
+            // HEX inválido volta a "sem cor" em vez de gravar lixo
+            onCommit(isValidHex(v) ? v : "");
+          }}
+          className="h-8 text-sm font-mono"
+          aria-label={`${label} — código HEX`}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** Grade 3x3 clicável: posiciona a interação no quadrante escolhido. */
+function ThirdsPicker({
+  box,
+  onPick,
+}: {
+  box: { x: number; y: number; w: number; h: number };
+  onPick: (x: number, y: number) => void;
+}) {
+  const current = (() => {
+    const cx = box.x + box.w / 2;
+    const cy = box.y + box.h / 2;
+    const third = 100 / 3;
+    return {
+      col: Math.min(2, Math.max(0, Math.floor(cx / third))),
+      row: Math.min(2, Math.max(0, Math.floor(cy / third))),
+    };
+  })();
+
+  return (
+    <div className="grid grid-cols-3 gap-0.5 aspect-video w-full rounded-md overflow-hidden border border-white/10 bg-black/30">
+      {Array.from({ length: 9 }, (_, i) => {
+        const col = i % 3;
+        const row = Math.floor(i / 3);
+        const isCurrent = current.col === col && current.row === row;
+        return (
+          <button
+            key={i}
+            type="button"
+            aria-label={`Posicionar no quadrante ${row + 1},${col + 1}`}
+            onClick={() => {
+              const next = thirdsPosition(col, row, box);
+              onPick(next.x, next.y);
+            }}
+            className={`transition-colors ${
+              isCurrent
+                ? 'bg-[var(--primary)]/60 hover:bg-[var(--primary)]/70'
+                : 'bg-white/5 hover:bg-white/20'
+            }`}
+          />
+        );
+      })}
+    </div>
+  );
 }
 
 function formatTime(sec: number) {
@@ -116,7 +234,7 @@ function formatTime(sec: number) {
   return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
 }
 
-export function InteractionNode({ interaction, branding, containerRef, isSelected, onUpdateBox, onSelect, onDragConnectStart, onLiveBoxChange, onOpenComments, onLiveChange }: InteractionNodeProps) {
+export function InteractionNode({ interaction, previewBox, branding, containerRef, isSelected, onUpdateBox, onSelect, onDragConnectStart, onLiveBoxChange, onOpenComments, onLiveChange }: InteractionNodeProps) {
   const [pos, setPos] = useState({ x: interaction.x, y: interaction.y, w: interaction.width, h: interaction.height });
   const update = useUpdateInteraction();
   const queryClient = useQueryClient();
@@ -203,34 +321,32 @@ export function InteractionNode({ interaction, branding, containerRef, isSelecte
     
     const startX = e.clientX;
     const startY = e.clientY;
-    // Normaliza a caixa inicial: dados antigos podem estar fora da faixa válida
+    // Normaliza só o tamanho: a posição no canvas é livre, sem limite de área.
     const startW = Math.max(10, Math.min(100, pos.w));
     const startH = Math.max(10, Math.min(100, pos.h));
-    const startPosX = Math.max(0, Math.min(100 - startW, pos.x));
-    const startPosY = Math.max(0, Math.min(100 - startH, pos.y));
+    const startPosX = pos.x;
+    const startPosY = pos.y;
 
     const onPointerMove = (e: PointerEvent) => {
       const dx = ((e.clientX - startX) / container.width) * 100;
       const dy = ((e.clientY - startY) / container.height) * 100;
 
       if (type === 'move') {
-        // Mantém o card dentro da área do vídeo (coords são compartilhadas com o overlay do preview)
+        // Sem clamp: o canvas é infinito e a posição aqui não é a do preview.
         const next = {
-          x: Math.max(0, Math.min(100 - startW, startPosX + dx)),
-          y: Math.max(0, Math.min(100 - startH, startPosY + dy)),
+          x: startPosX + dx,
+          y: startPosY + dy,
           w: startW,
           h: startH,
         };
         setPos(next);
         onLiveBoxChange?.(interaction.id, next);
       } else {
-        const minW = Math.min(10, 100 - startPosX);
-        const minH = Math.min(10, 100 - startPosY);
         const next = {
           x: startPosX,
           y: startPosY,
-          w: Math.max(minW, Math.min(100 - startPosX, startW + dx)),
-          h: Math.max(minH, Math.min(100 - startPosY, startH + dy)),
+          w: Math.max(10, Math.min(100, startW + dx)),
+          h: Math.max(10, Math.min(100, startH + dy)),
         };
         setPos(next);
         onLiveBoxChange?.(interaction.id, next);
@@ -247,7 +363,11 @@ export function InteractionNode({ interaction, branding, containerRef, isSelecte
     const onPointerUp = () => {
       cleanup();
       setPos(current => {
-        onUpdateBox(current.x, current.y, current.w, current.h);
+        // A caixa inicial vai junto: é ela que o desfazer restaura, e lê-la do
+        // cache depois do salvamento daria um estado atrasado.
+        onUpdateBox(current.x, current.y, current.w, current.h, {
+          x: startPosX, y: startPosY, w: startW, h: startH,
+        });
         return current;
       });
     };
@@ -286,10 +406,12 @@ export function InteractionNode({ interaction, branding, containerRef, isSelecte
 
   const hasRequiredFields = interaction.kind === 'quiz' || (interaction.kind === 'lead_form' && (localConfig.fields || []).some((f: any) => f.required));
   const cardOpacity = localConfig.opacity ?? 100;
+  const buttonRadius = localConfig.buttonRadius ?? (localConfig.buttonStyle === 'square' ? 0 : DEFAULT_BUTTON_RADIUS);
 
   return (
-    <div 
+    <div
       data-node="true"
+      data-interaction-id={interaction.id}
       className={`absolute flex flex-col group overflow-visible transition-opacity duration-300 ${isSelected ? 'opacity-100 z-20' : 'opacity-60 hover:opacity-80 z-10'}`}
       style={{
         left: `${pos.x}%`,
@@ -357,7 +479,6 @@ export function InteractionNode({ interaction, branding, containerRef, isSelecte
           borderRadius: 'var(--radius)',
           borderColor: isSelected ? 'var(--primary)' : 'rgba(255,255,255,0.1)',
           boxShadow: isSelected ? `0 0 0 1px var(--primary), 0 10px 40px -10px rgba(0,0,0,0.5)` : '0 10px 40px -10px rgba(0,0,0,0.5)',
-          opacity: cardOpacity / 100
         }}
       >
         {/* Top Handle */}
@@ -485,6 +606,87 @@ export function InteractionNode({ interaction, branding, containerRef, isSelecte
                     </Select>
                   </div>
                 </div>
+
+                <div className="space-y-1.5 pt-2 border-t border-white/10">
+                  <label className="text-xs text-white/70">Posição no Vídeo (regra dos terços)</label>
+                  <ThirdsPicker
+                    box={previewBox ?? { x: interaction.x, y: interaction.y, w: interaction.width, h: interaction.height }}
+                    onPick={async (x, y) => {
+                      try {
+                        await update.mutateAsync({ id: interaction.id, data: { x, y } });
+                        await queryClient.invalidateQueries({ queryKey: getListInteractionsQueryKey(interaction.videoId) });
+                      } catch (e) {
+                        console.error(e);
+                        toast({ variant: "destructive", description: "Erro ao posicionar a interação." });
+                      }
+                    }}
+                  />
+                  <p className="text-[11px] text-white/40">
+                    Move o card no quadro do vídeo, não no canvas.
+                  </p>
+                </div>
+
+                {interaction.kind === 'button' && (
+                  <div className="space-y-2.5 pt-2 border-t border-white/10">
+                    <label className="text-xs text-white/70">Estilo do Botão</label>
+                    <Select
+                      value={localConfig.buttonStyle === 'text' ? 'text' : 'rounded'}
+                      onValueChange={(val: any) => {
+                        handleConfigChange(c => ({...c, buttonStyle: val}));
+                        saveChanges({...localConfig, buttonStyle: val});
+                      }}
+                    >
+                      <SelectTrigger className="w-full bg-black/20 border-white/10 text-sm h-8">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {BUTTON_STYLES.map(s => (
+                          <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+
+                    {/* Arredondamento só existe quando há caixa de botão */}
+                    {localConfig.buttonStyle !== 'text' && (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <label className="text-xs text-white/70">Arredondamento</label>
+                          <span className="text-xs text-white/50">{buttonRadius}%</span>
+                        </div>
+                        <Slider
+                          value={[buttonRadius]}
+                          min={0}
+                          max={100}
+                          step={5}
+                          onValueChange={(vals) => handleConfigChange(c => ({...c, buttonRadius: vals[0]}))}
+                          onValueCommit={(vals) => saveChanges({...localConfig, buttonRadius: vals[0]})}
+                          className="w-full"
+                        />
+                        <div className="flex justify-between text-[11px] text-white/40">
+                          <span>Quadrado</span>
+                          <span>Arredondado</span>
+                        </div>
+                      </div>
+                    )}
+
+                    <ColorField
+                      label={localConfig.buttonStyle === 'text' ? 'Cor do texto' : 'Cor do botão'}
+                      value={localConfig.buttonColor || ''}
+                      placeholder="cor da marca"
+                      onChange={(hex) => handleConfigChange(c => ({...c, buttonColor: hex}))}
+                      onCommit={(hex) => saveChanges({...localConfig, buttonColor: hex})}
+                    />
+
+                    {localConfig.buttonStyle !== 'text' && (
+                      <ColorField
+                        label="Cor do rótulo"
+                        value={localConfig.buttonTextColor || '#ffffff'}
+                        onChange={(hex) => handleConfigChange(c => ({...c, buttonTextColor: hex}))}
+                        onCommit={(hex) => saveChanges({...localConfig, buttonTextColor: hex})}
+                      />
+                    )}
+                  </div>
+                )}
 
                 <div className="space-y-2 pt-2 border-t border-white/10">
                   <div className="flex items-center justify-between">
@@ -897,6 +1099,7 @@ export function QuizPreview({ config, onChange, onSave, isEditable, interaction 
 
 export function ButtonPreview({ config, onChange, onSave, isEditable, interaction }: any) {
   const url = safeHttpUrl(config.url);
+  const shape = buttonShape(config);
   return (
     <div className="h-full flex items-center justify-center p-4">
       <div className="relative group/ctx max-w-full">
@@ -905,8 +1108,8 @@ export function ButtonPreview({ config, onChange, onSave, isEditable, interactio
           target={isEditable ? undefined : "_blank"}
           rel="noopener noreferrer"
           onClick={(e) => { if (!url || isEditable) e.preventDefault(); }}
-          className="inline-flex items-center gap-2 px-6 py-3 font-medium text-sm transition-transform hover:scale-105 max-w-full"
-          style={{ backgroundColor: 'var(--primary)', color: '#fff', borderRadius: 'calc(var(--radius) - 2px)' }}
+          className={`inline-flex items-center gap-2 font-medium text-sm transition-transform hover:scale-105 max-w-full ${shape.className}`}
+          style={shape.style}
         >
           <span className="truncate pointer-events-auto">
             <InlineEditableText
