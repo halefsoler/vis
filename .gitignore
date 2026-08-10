@@ -53,3 +53,6 @@ Thumbs.db
 .env.local
 .env.*.local
 artifacts/video-studio/public/ffmpeg/
+
+# Vercel (vinculo local do projeto, criado pela CLI)
+.vercel
