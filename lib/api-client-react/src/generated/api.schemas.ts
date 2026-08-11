@@ -173,6 +173,17 @@ export const InteractionConfigButtonStyle = {
 } as const;
 
 /**
+ * Botões e opções empilhados (um abaixo do outro) ou lado a lado.
+ */
+export type InteractionConfigButtonLayout = typeof InteractionConfigButtonLayout[keyof typeof InteractionConfigButtonLayout];
+
+
+export const InteractionConfigButtonLayout = {
+  stack: 'stack',
+  inline: 'inline',
+} as const;
+
+/**
  * Kind-specific configuration payload
  */
 export interface InteractionConfig {
@@ -227,6 +238,8 @@ export interface InteractionConfig {
      * @maximum 100
      */
   buttonRadius?: number;
+  /** Botões e opções empilhados (um abaixo do outro) ou lado a lado. */
+  buttonLayout?: InteractionConfigButtonLayout;
   /** Cor do botão em HEX (#RRGGBB). Sem valor, usa a cor da marca. */
   buttonColor?: string;
   /** Cor do texto do botão em HEX (#RRGGBB). */

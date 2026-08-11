@@ -25,6 +25,7 @@ export * from './interactionAction';
 export * from './interactionConfig';
 export * from './interactionConfigAnimationIn';
 export * from './interactionConfigAnimationOut';
+export * from './interactionConfigButtonLayout';
 export * from './interactionConfigButtonStyle';
 export * from './interactionConfigTextAlign';
 export * from './interactionInput';

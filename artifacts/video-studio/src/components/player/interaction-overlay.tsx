@@ -535,7 +535,13 @@ function QuizView({ interaction, onComplete }: { interaction: Interaction; onCom
     <div className="h-full flex flex-col p-6 overflow-y-auto no-scrollbar">
       {config.headline && <h2 className="text-xl font-semibold mb-1 leading-tight">{config.headline}</h2>}
       <p className="text-lg font-medium mb-4">{config.question || interaction.title}</p>
-      <div className="space-y-2">
+      <div
+        className={
+          (config.buttonLayout ?? "stack") === "inline"
+            ? "flex flex-wrap gap-2"
+            : "space-y-2"
+        }
+      >
         {options.map((opt, i) => {
           const isSelected = selected === i;
           const showResult = answered && correct != null;
@@ -547,18 +553,35 @@ function QuizView({ interaction, onComplete }: { interaction: Interaction; onCom
               type="button"
               onClick={() => choose(i)}
               disabled={answered}
-              className="w-full text-left px-4 py-3.5 border transition-all text-base font-medium min-h-[44px]"
+              className={`text-left px-4 py-3.5 transition-all text-base font-medium min-h-[44px] ${
+                (config.buttonLayout ?? "stack") === "inline" ? "" : "w-full"
+              } ${config.buttonStyle === "text" ? "" : "border"}`}
               style={{
                 borderRadius: "calc(var(--radius) - 2px)",
-                borderColor: isCorrect ? "#22c55e" : isWrong ? "#ef4444" : isSelected ? "var(--primary)" : "rgba(255,255,255,0.15)",
-                backgroundColor: isCorrect
-                  ? "rgba(34,197,94,0.15)"
-                  : isWrong
-                    ? "rgba(239,68,68,0.15)"
-                    : isSelected
-                      ? "color-mix(in srgb, var(--primary) 15%, transparent)"
-                      : "rgba(255,255,255,0.05)",
-                color: "var(--text)",
+                // No estilo de texto some a moldura: acerto e erro passam a
+                // ser comunicados pela cor da própria palavra.
+                ...(config.buttonStyle === "text"
+                  ? {
+                      color: isCorrect
+                        ? "#22c55e"
+                        : isWrong
+                          ? "#ef4444"
+                          : isSelected
+                            ? "var(--primary)"
+                            : "var(--text)",
+                      padding: "0.375rem 0",
+                    }
+                  : {
+                      borderColor: isCorrect ? "#22c55e" : isWrong ? "#ef4444" : isSelected ? "var(--primary)" : "rgba(255,255,255,0.15)",
+                      backgroundColor: isCorrect
+                        ? "rgba(34,197,94,0.15)"
+                        : isWrong
+                          ? "rgba(239,68,68,0.15)"
+                          : isSelected
+                            ? "color-mix(in srgb, var(--primary) 15%, transparent)"
+                            : "rgba(255,255,255,0.05)",
+                      color: "var(--text)",
+                    }),
               }}
             >
               <span className="flex items-center justify-between gap-2">

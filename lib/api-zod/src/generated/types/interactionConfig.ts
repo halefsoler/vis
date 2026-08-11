@@ -8,6 +8,7 @@
 import type { FormField } from './formField';
 import type { InteractionConfigAnimationIn } from './interactionConfigAnimationIn';
 import type { InteractionConfigAnimationOut } from './interactionConfigAnimationOut';
+import type { InteractionConfigButtonLayout } from './interactionConfigButtonLayout';
 import type { InteractionConfigButtonStyle } from './interactionConfigButtonStyle';
 import type { InteractionConfigTextAlign } from './interactionConfigTextAlign';
 
@@ -66,6 +67,8 @@ export interface InteractionConfig {
      * @maximum 100
      */
   buttonRadius?: number;
+  /** Botões e opções empilhados (um abaixo do outro) ou lado a lado. */
+  buttonLayout?: InteractionConfigButtonLayout;
   /** Cor do botão em HEX (#RRGGBB). Sem valor, usa a cor da marca. */
   buttonColor?: string;
   /** Cor do texto do botão em HEX (#RRGGBB). */

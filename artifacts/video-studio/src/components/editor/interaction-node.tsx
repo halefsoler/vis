@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Interaction, Branding, useSubmitLead, useUpdateInteraction, getListInteractionsQueryKey, useListComments, getListCommentsQueryKey } from "@workspace/api-client-react";
-import { GripHorizontal, Settings2, Check, Loader2, X, ExternalLink, Plus, Trash2, Zap, Smile, Star, AlignLeft, AlignCenter, Link as LinkIcon, Type, MousePointer2, ChevronDown, MessageSquare } from "lucide-react";
+import { GripHorizontal, Settings2, Check, Loader2, X, ExternalLink, Plus, Trash2, Zap, Smile, Star, ListChecks, AlignLeft, AlignCenter, Rows3, Columns3, Link as LinkIcon, Type, MousePointer2, ChevronDown, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -393,6 +393,7 @@ export function InteractionNode({ interaction, previewBox, branding, containerRe
       case 'quiz': return <Zap className="w-3.5 h-3.5" />;
       case 'react': return <Smile className="w-3.5 h-3.5" />;
       case 'score': return <Star className="w-3.5 h-3.5" />;
+      case 'guideline': return <ListChecks className="w-3.5 h-3.5" />;
       case 'button': return <LinkIcon className="w-3.5 h-3.5" />;
       default: return <MousePointer2 className="w-3.5 h-3.5" />;
     }
@@ -404,6 +405,7 @@ export function InteractionNode({ interaction, previewBox, branding, containerRe
       case 'quiz': return "Quiz";
       case 'react': return "React";
       case 'score': return "Score";
+      case 'guideline': return "Guideline";
       case 'button': return "Botão";
       default: return "Interação";
     }
@@ -557,6 +559,34 @@ export function InteractionNode({ interaction, previewBox, branding, containerRe
                           className="flex-1 h-8 gap-1.5 text-xs"
                           onClick={() => {
                             const next = { ...localConfig, textAlign: value };
+                            handleConfigChange(() => next);
+                            saveChanges(next);
+                          }}
+                        >
+                          <Icon className="w-3.5 h-3.5" />
+                          {label}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs text-white/70">Disposição dos botões</label>
+                  <div className="flex gap-1.5">
+                    {([
+                      { value: 'stack', label: 'Empilhados', icon: Rows3 },
+                      { value: 'inline', label: 'Lado a lado', icon: Columns3 },
+                    ] as const).map(({ value, label, icon: Icon }) => {
+                      const active = (localConfig.buttonLayout ?? 'stack') === value;
+                      return (
+                        <Button
+                          key={value}
+                          size="sm"
+                          variant={active ? 'secondary' : 'ghost'}
+                          className="flex-1 h-8 gap-1.5 text-xs"
+                          onClick={() => {
+                            const next = { ...localConfig, buttonLayout: value };
                             handleConfigChange(() => next);
                             saveChanges(next);
                           }}
@@ -1237,8 +1267,8 @@ export function GuidelinePreview({ config, onChange, onSave, isEditable }: any) 
               if (template) setBullets([...template.steps]);
             }}
           >
-            <SelectTrigger className="h-8 text-xs bg-black/20 border-white/10 w-56">
-              <SelectValue placeholder="Usar um modelo de guideline" />
+            <SelectTrigger className="h-8 text-xs bg-black/20 border-white/10 w-44">
+              <SelectValue placeholder="Trocar modelo" />
             </SelectTrigger>
             <SelectContent>
               {STEP_TEMPLATES.map((t) => (
@@ -1348,7 +1378,14 @@ export function QuizPreview({ config, onChange, onSave, isEditable, interaction 
         )}
       </div>
 
-      <div className="space-y-2">
+      {/* Empilhadas ou lado a lado, conforme a disposição escolhida no card. */}
+      <div
+        className={
+          (config.buttonLayout ?? 'stack') === 'inline'
+            ? "flex flex-wrap gap-2"
+            : "space-y-2"
+        }
+      >
         {(config.options || []).map((opt: string, i: number) => {
           const isThis = selected === i;
           const showCorrect = (answered || isEditable) && i === (config.correctOption ?? 0);
@@ -1357,12 +1394,23 @@ export function QuizPreview({ config, onChange, onSave, isEditable, interaction 
               <button
                 disabled={answered || isEditable}
                 onClick={() => setSelected(i)}
-                className="w-full text-left px-4 py-2.5 text-sm border transition-colors flex items-center justify-between"
+                className={`text-left px-4 py-2.5 text-sm transition-colors flex items-center justify-between ${
+                  (config.buttonLayout ?? 'stack') === 'inline' ? '' : 'w-full'
+                } ${config.buttonStyle === 'text' ? '' : 'border'}`}
                 style={{
                   borderRadius: 'calc(var(--radius) - 2px)',
-                  borderColor: showCorrect ? 'var(--primary)' : isThis ? '#ef4444' : 'rgba(255,255,255,0.15)',
-                  backgroundColor: showCorrect ? 'color-mix(in srgb, var(--primary) 20%, transparent)' : isThis ? 'rgba(239,68,68,0.15)' : 'rgba(255,255,255,0.05)',
-                  color: 'var(--text)',
+                  // No estilo de texto a opção é só a palavra: sem moldura e
+                  // sem fundo, o acerto e o erro aparecem na própria cor.
+                  ...(config.buttonStyle === 'text'
+                    ? {
+                        color: showCorrect ? 'var(--primary)' : isThis ? '#ef4444' : 'var(--text)',
+                        padding: '0.25rem 0',
+                      }
+                    : {
+                        borderColor: showCorrect ? 'var(--primary)' : isThis ? '#ef4444' : 'rgba(255,255,255,0.15)',
+                        backgroundColor: showCorrect ? 'color-mix(in srgb, var(--primary) 20%, transparent)' : isThis ? 'rgba(239,68,68,0.15)' : 'rgba(255,255,255,0.05)',
+                        color: 'var(--text)',
+                      }),
                 }}
               >
                 <div className="flex-1 mr-2 pointer-events-auto">

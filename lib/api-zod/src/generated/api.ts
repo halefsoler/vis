@@ -202,6 +202,7 @@ export const ListInteractionsResponseItem = zod.object({
   "opacity": zod.number().min(listInteractionsResponseConfigOpacityMin).max(listInteractionsResponseConfigOpacityMax).optional().describe('Opacidade do fundo do card. Em 0 o card some por completo, restando só o conteúdo.'),
   "buttonStyle": zod.enum(['rounded', 'square', 'text']).optional().describe('Aparência do botão da interação: arredondado, quadrado ou texto (link)'),
   "buttonRadius": zod.number().min(listInteractionsResponseConfigButtonRadiusMin).max(listInteractionsResponseConfigButtonRadiusMax).optional().describe('Arredondamento das pontas do botão: 0 = quadrado, 100 = totalmente arredondado'),
+  "buttonLayout": zod.enum(['stack', 'inline']).optional().describe('Botões e opções empilhados (um abaixo do outro) ou lado a lado.'),
   "buttonColor": zod.string().optional().describe('Cor do botão em HEX (#RRGGBB). Sem valor, usa a cor da marca.'),
   "buttonTextColor": zod.string().optional().describe('Cor do texto do botão em HEX (#RRGGBB).')
 }).describe('Kind-specific configuration payload'),
@@ -280,6 +281,7 @@ export const CreateInteractionBody = zod.object({
   "opacity": zod.number().min(createInteractionBodyConfigOpacityMin).max(createInteractionBodyConfigOpacityMax).optional().describe('Opacidade do fundo do card. Em 0 o card some por completo, restando só o conteúdo.'),
   "buttonStyle": zod.enum(['rounded', 'square', 'text']).optional().describe('Aparência do botão da interação: arredondado, quadrado ou texto (link)'),
   "buttonRadius": zod.number().min(createInteractionBodyConfigButtonRadiusMin).max(createInteractionBodyConfigButtonRadiusMax).optional().describe('Arredondamento das pontas do botão: 0 = quadrado, 100 = totalmente arredondado'),
+  "buttonLayout": zod.enum(['stack', 'inline']).optional().describe('Botões e opções empilhados (um abaixo do outro) ou lado a lado.'),
   "buttonColor": zod.string().optional().describe('Cor do botão em HEX (#RRGGBB). Sem valor, usa a cor da marca.'),
   "buttonTextColor": zod.string().optional().describe('Cor do texto do botão em HEX (#RRGGBB).')
 }).optional().describe('Kind-specific configuration payload')
@@ -349,6 +351,7 @@ export const CreateInteractionResponse = zod.object({
   "opacity": zod.number().min(createInteractionResponseConfigOpacityMin).max(createInteractionResponseConfigOpacityMax).optional().describe('Opacidade do fundo do card. Em 0 o card some por completo, restando só o conteúdo.'),
   "buttonStyle": zod.enum(['rounded', 'square', 'text']).optional().describe('Aparência do botão da interação: arredondado, quadrado ou texto (link)'),
   "buttonRadius": zod.number().min(createInteractionResponseConfigButtonRadiusMin).max(createInteractionResponseConfigButtonRadiusMax).optional().describe('Arredondamento das pontas do botão: 0 = quadrado, 100 = totalmente arredondado'),
+  "buttonLayout": zod.enum(['stack', 'inline']).optional().describe('Botões e opções empilhados (um abaixo do outro) ou lado a lado.'),
   "buttonColor": zod.string().optional().describe('Cor do botão em HEX (#RRGGBB). Sem valor, usa a cor da marca.'),
   "buttonTextColor": zod.string().optional().describe('Cor do texto do botão em HEX (#RRGGBB).')
 }).describe('Kind-specific configuration payload'),
@@ -425,6 +428,7 @@ export const UpdateInteractionBody = zod.object({
   "opacity": zod.number().min(updateInteractionBodyConfigOpacityMin).max(updateInteractionBodyConfigOpacityMax).optional().describe('Opacidade do fundo do card. Em 0 o card some por completo, restando só o conteúdo.'),
   "buttonStyle": zod.enum(['rounded', 'square', 'text']).optional().describe('Aparência do botão da interação: arredondado, quadrado ou texto (link)'),
   "buttonRadius": zod.number().min(updateInteractionBodyConfigButtonRadiusMin).max(updateInteractionBodyConfigButtonRadiusMax).optional().describe('Arredondamento das pontas do botão: 0 = quadrado, 100 = totalmente arredondado'),
+  "buttonLayout": zod.enum(['stack', 'inline']).optional().describe('Botões e opções empilhados (um abaixo do outro) ou lado a lado.'),
   "buttonColor": zod.string().optional().describe('Cor do botão em HEX (#RRGGBB). Sem valor, usa a cor da marca.'),
   "buttonTextColor": zod.string().optional().describe('Cor do texto do botão em HEX (#RRGGBB).')
 }).optional().describe('Kind-specific configuration payload')
@@ -494,6 +498,7 @@ export const UpdateInteractionResponse = zod.object({
   "opacity": zod.number().min(updateInteractionResponseConfigOpacityMin).max(updateInteractionResponseConfigOpacityMax).optional().describe('Opacidade do fundo do card. Em 0 o card some por completo, restando só o conteúdo.'),
   "buttonStyle": zod.enum(['rounded', 'square', 'text']).optional().describe('Aparência do botão da interação: arredondado, quadrado ou texto (link)'),
   "buttonRadius": zod.number().min(updateInteractionResponseConfigButtonRadiusMin).max(updateInteractionResponseConfigButtonRadiusMax).optional().describe('Arredondamento das pontas do botão: 0 = quadrado, 100 = totalmente arredondado'),
+  "buttonLayout": zod.enum(['stack', 'inline']).optional().describe('Botões e opções empilhados (um abaixo do outro) ou lado a lado.'),
   "buttonColor": zod.string().optional().describe('Cor do botão em HEX (#RRGGBB). Sem valor, usa a cor da marca.'),
   "buttonTextColor": zod.string().optional().describe('Cor do texto do botão em HEX (#RRGGBB).')
 }).describe('Kind-specific configuration payload'),
@@ -796,6 +801,7 @@ export const ListFormTemplatesResponseItem = zod.object({
   "opacity": zod.number().min(listFormTemplatesResponseConfigOpacityMin).max(listFormTemplatesResponseConfigOpacityMax).optional().describe('Opacidade do fundo do card. Em 0 o card some por completo, restando só o conteúdo.'),
   "buttonStyle": zod.enum(['rounded', 'square', 'text']).optional().describe('Aparência do botão da interação: arredondado, quadrado ou texto (link)'),
   "buttonRadius": zod.number().min(listFormTemplatesResponseConfigButtonRadiusMin).max(listFormTemplatesResponseConfigButtonRadiusMax).optional().describe('Arredondamento das pontas do botão: 0 = quadrado, 100 = totalmente arredondado'),
+  "buttonLayout": zod.enum(['stack', 'inline']).optional().describe('Botões e opções empilhados (um abaixo do outro) ou lado a lado.'),
   "buttonColor": zod.string().optional().describe('Cor do botão em HEX (#RRGGBB). Sem valor, usa a cor da marca.'),
   "buttonTextColor": zod.string().optional().describe('Cor do texto do botão em HEX (#RRGGBB).')
 }).describe('Kind-specific configuration payload'),
@@ -856,6 +862,7 @@ export const CreateFormTemplateBody = zod.object({
   "opacity": zod.number().min(createFormTemplateBodyConfigOpacityMin).max(createFormTemplateBodyConfigOpacityMax).optional().describe('Opacidade do fundo do card. Em 0 o card some por completo, restando só o conteúdo.'),
   "buttonStyle": zod.enum(['rounded', 'square', 'text']).optional().describe('Aparência do botão da interação: arredondado, quadrado ou texto (link)'),
   "buttonRadius": zod.number().min(createFormTemplateBodyConfigButtonRadiusMin).max(createFormTemplateBodyConfigButtonRadiusMax).optional().describe('Arredondamento das pontas do botão: 0 = quadrado, 100 = totalmente arredondado'),
+  "buttonLayout": zod.enum(['stack', 'inline']).optional().describe('Botões e opções empilhados (um abaixo do outro) ou lado a lado.'),
   "buttonColor": zod.string().optional().describe('Cor do botão em HEX (#RRGGBB). Sem valor, usa a cor da marca.'),
   "buttonTextColor": zod.string().optional().describe('Cor do texto do botão em HEX (#RRGGBB).')
 }).describe('Kind-specific configuration payload')
@@ -910,6 +917,7 @@ export const CreateFormTemplateResponse = zod.object({
   "opacity": zod.number().min(createFormTemplateResponseConfigOpacityMin).max(createFormTemplateResponseConfigOpacityMax).optional().describe('Opacidade do fundo do card. Em 0 o card some por completo, restando só o conteúdo.'),
   "buttonStyle": zod.enum(['rounded', 'square', 'text']).optional().describe('Aparência do botão da interação: arredondado, quadrado ou texto (link)'),
   "buttonRadius": zod.number().min(createFormTemplateResponseConfigButtonRadiusMin).max(createFormTemplateResponseConfigButtonRadiusMax).optional().describe('Arredondamento das pontas do botão: 0 = quadrado, 100 = totalmente arredondado'),
+  "buttonLayout": zod.enum(['stack', 'inline']).optional().describe('Botões e opções empilhados (um abaixo do outro) ou lado a lado.'),
   "buttonColor": zod.string().optional().describe('Cor do botão em HEX (#RRGGBB). Sem valor, usa a cor da marca.'),
   "buttonTextColor": zod.string().optional().describe('Cor do texto do botão em HEX (#RRGGBB).')
 }).describe('Kind-specific configuration payload'),

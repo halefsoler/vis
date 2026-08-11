@@ -947,6 +947,10 @@ components:
           minimum: 0
           maximum: 100
           description: "Arredondamento das pontas do botão: 0 = quadrado, 100 = totalmente arredondado"
+        buttonLayout:
+          type: string
+          enum: [stack, inline]
+          description: "Botões e opções empilhados (um abaixo do outro) ou lado a lado."
         buttonColor:
           type: string
           description: "Cor do botão em HEX (#RRGGBB). Sem valor, usa a cor da marca."
