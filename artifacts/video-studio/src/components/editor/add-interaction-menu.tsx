@@ -57,18 +57,18 @@ export function AddInteractionMenu({ videoId, currentTime, disabled, onAdd, trig
       case 'react':
         return {
           question: "O que você achou?",
-          // Reações sem valência definida: quem responde escolhe o que sentiu,
-          // e não há resposta melhor que outra.
-          emojis: ["👏", "❤️", "😮", "🤔", "🔥"],
-          allowMultiple: true,
+          // Reações soltas, sem ordem: quem responde escolhe o que sentiu, e
+          // não existe resposta melhor que outra.
+          emojis: ["❤️", "👏", "😄", "😢", "🔥"],
           successMessage: "Obrigado!",
         };
       case 'score':
         return {
           question: "Como você avalia?",
-          // Aqui a ordem é a escala: do pior para o melhor, da esquerda para a
-          // direita. É o que dá sentido ao número guardado na resposta.
-          emojis: ["😞", "😐", "🙂", "😃", "🤩"],
+          // Um emoji repetido formando a escala, como cinco estrelas. Trocar o
+          // emoji e o total muda a escala inteira sem mexer no resto.
+          scoreEmoji: "⭐",
+          scoreMax: 5,
           scaleMinLabel: "Ruim",
           scaleMaxLabel: "Ótimo",
           successMessage: "Obrigado pela nota!",

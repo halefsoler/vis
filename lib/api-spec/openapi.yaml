@@ -900,10 +900,18 @@ components:
         emojis:
           type: array
           items: { type: string }
-          description: "Emojis oferecidos nas interações react e score. Em score a ordem é a escala, do menor para o maior."
+          description: "Emojis de reação oferecidos na interação react. Em score a escala vem de scoreEmoji e scoreMax."
         allowMultiple:
           type: boolean
-          description: "React: permite marcar mais de um emoji. Em score a escolha é sempre única."
+          description: "React: permite marcar mais de um emoji."
+        scoreEmoji:
+          type: string
+          description: "Score: o emoji repetido que forma a escala, como ⭐ ou ❤️."
+        scoreMax:
+          type: integer
+          minimum: 2
+          maximum: 10
+          description: "Score: quantas vezes o emoji se repete. Cinco estrelas, três corações."
         scaleMinLabel:
           type: string
           description: "Score: rótulo da ponta baixa da escala."

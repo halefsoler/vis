@@ -138,6 +138,9 @@ export const ListInteractionsParams = zod.object({
   "id": zod.coerce.number().int()
 })
 
+export const listInteractionsResponseConfigScoreMaxMin = 2;
+export const listInteractionsResponseConfigScoreMaxMax = 10;
+
 export const listInteractionsResponseConfigOpacityMin = 10;
 export const listInteractionsResponseConfigOpacityMax = 100;
 
@@ -181,8 +184,10 @@ export const ListInteractionsResponseItem = zod.object({
   "question": zod.string().optional(),
   "options": zod.array(zod.string()).optional(),
   "correctOption": zod.int().optional(),
-  "emojis": zod.array(zod.string()).optional().describe('Emojis oferecidos nas interações react e score. Em score a ordem é a escala, do menor para o maior.'),
-  "allowMultiple": zod.boolean().optional().describe('React: permite marcar mais de um emoji. Em score a escolha é sempre única.'),
+  "emojis": zod.array(zod.string()).optional().describe('Emojis de reação oferecidos na interação react. Em score a escala vem de scoreEmoji e scoreMax.'),
+  "allowMultiple": zod.boolean().optional().describe('React: permite marcar mais de um emoji.'),
+  "scoreEmoji": zod.string().optional().describe('Score: o emoji repetido que forma a escala, como ⭐ ou ❤️.'),
+  "scoreMax": zod.int().min(listInteractionsResponseConfigScoreMaxMin).max(listInteractionsResponseConfigScoreMaxMax).optional().describe('Score: quantas vezes o emoji se repete. Cinco estrelas, três corações.'),
   "scaleMinLabel": zod.string().optional().describe('Score: rótulo da ponta baixa da escala.'),
   "scaleMaxLabel": zod.string().optional().describe('Score: rótulo da ponta alta da escala.'),
   "backgroundColor": zod.string().optional(),
@@ -210,6 +215,9 @@ export const CreateInteractionParams = zod.object({
   "id": zod.coerce.number().int()
 })
 
+
+export const createInteractionBodyConfigScoreMaxMin = 2;
+export const createInteractionBodyConfigScoreMaxMax = 10;
 
 export const createInteractionBodyConfigOpacityMin = 10;
 export const createInteractionBodyConfigOpacityMax = 100;
@@ -252,8 +260,10 @@ export const CreateInteractionBody = zod.object({
   "question": zod.string().optional(),
   "options": zod.array(zod.string()).optional(),
   "correctOption": zod.int().optional(),
-  "emojis": zod.array(zod.string()).optional().describe('Emojis oferecidos nas interações react e score. Em score a ordem é a escala, do menor para o maior.'),
-  "allowMultiple": zod.boolean().optional().describe('React: permite marcar mais de um emoji. Em score a escolha é sempre única.'),
+  "emojis": zod.array(zod.string()).optional().describe('Emojis de reação oferecidos na interação react. Em score a escala vem de scoreEmoji e scoreMax.'),
+  "allowMultiple": zod.boolean().optional().describe('React: permite marcar mais de um emoji.'),
+  "scoreEmoji": zod.string().optional().describe('Score: o emoji repetido que forma a escala, como ⭐ ou ❤️.'),
+  "scoreMax": zod.int().min(createInteractionBodyConfigScoreMaxMin).max(createInteractionBodyConfigScoreMaxMax).optional().describe('Score: quantas vezes o emoji se repete. Cinco estrelas, três corações.'),
   "scaleMinLabel": zod.string().optional().describe('Score: rótulo da ponta baixa da escala.'),
   "scaleMaxLabel": zod.string().optional().describe('Score: rótulo da ponta alta da escala.'),
   "backgroundColor": zod.string().optional(),
@@ -270,6 +280,9 @@ export const CreateInteractionBody = zod.object({
   "buttonTextColor": zod.string().optional().describe('Cor do texto do botão em HEX (#RRGGBB).')
 }).optional().describe('Kind-specific configuration payload')
 })
+
+export const createInteractionResponseConfigScoreMaxMin = 2;
+export const createInteractionResponseConfigScoreMaxMax = 10;
 
 export const createInteractionResponseConfigOpacityMin = 10;
 export const createInteractionResponseConfigOpacityMax = 100;
@@ -314,8 +327,10 @@ export const CreateInteractionResponse = zod.object({
   "question": zod.string().optional(),
   "options": zod.array(zod.string()).optional(),
   "correctOption": zod.int().optional(),
-  "emojis": zod.array(zod.string()).optional().describe('Emojis oferecidos nas interações react e score. Em score a ordem é a escala, do menor para o maior.'),
-  "allowMultiple": zod.boolean().optional().describe('React: permite marcar mais de um emoji. Em score a escolha é sempre única.'),
+  "emojis": zod.array(zod.string()).optional().describe('Emojis de reação oferecidos na interação react. Em score a escala vem de scoreEmoji e scoreMax.'),
+  "allowMultiple": zod.boolean().optional().describe('React: permite marcar mais de um emoji.'),
+  "scoreEmoji": zod.string().optional().describe('Score: o emoji repetido que forma a escala, como ⭐ ou ❤️.'),
+  "scoreMax": zod.int().min(createInteractionResponseConfigScoreMaxMin).max(createInteractionResponseConfigScoreMaxMax).optional().describe('Score: quantas vezes o emoji se repete. Cinco estrelas, três corações.'),
   "scaleMinLabel": zod.string().optional().describe('Score: rótulo da ponta baixa da escala.'),
   "scaleMaxLabel": zod.string().optional().describe('Score: rótulo da ponta alta da escala.'),
   "backgroundColor": zod.string().optional(),
@@ -342,6 +357,9 @@ export const UpdateInteractionParams = zod.object({
   "id": zod.coerce.number().int()
 })
 
+
+export const updateInteractionBodyConfigScoreMaxMin = 2;
+export const updateInteractionBodyConfigScoreMaxMax = 10;
 
 export const updateInteractionBodyConfigOpacityMin = 10;
 export const updateInteractionBodyConfigOpacityMax = 100;
@@ -383,8 +401,10 @@ export const UpdateInteractionBody = zod.object({
   "question": zod.string().optional(),
   "options": zod.array(zod.string()).optional(),
   "correctOption": zod.int().optional(),
-  "emojis": zod.array(zod.string()).optional().describe('Emojis oferecidos nas interações react e score. Em score a ordem é a escala, do menor para o maior.'),
-  "allowMultiple": zod.boolean().optional().describe('React: permite marcar mais de um emoji. Em score a escolha é sempre única.'),
+  "emojis": zod.array(zod.string()).optional().describe('Emojis de reação oferecidos na interação react. Em score a escala vem de scoreEmoji e scoreMax.'),
+  "allowMultiple": zod.boolean().optional().describe('React: permite marcar mais de um emoji.'),
+  "scoreEmoji": zod.string().optional().describe('Score: o emoji repetido que forma a escala, como ⭐ ou ❤️.'),
+  "scoreMax": zod.int().min(updateInteractionBodyConfigScoreMaxMin).max(updateInteractionBodyConfigScoreMaxMax).optional().describe('Score: quantas vezes o emoji se repete. Cinco estrelas, três corações.'),
   "scaleMinLabel": zod.string().optional().describe('Score: rótulo da ponta baixa da escala.'),
   "scaleMaxLabel": zod.string().optional().describe('Score: rótulo da ponta alta da escala.'),
   "backgroundColor": zod.string().optional(),
@@ -401,6 +421,9 @@ export const UpdateInteractionBody = zod.object({
   "buttonTextColor": zod.string().optional().describe('Cor do texto do botão em HEX (#RRGGBB).')
 }).optional().describe('Kind-specific configuration payload')
 })
+
+export const updateInteractionResponseConfigScoreMaxMin = 2;
+export const updateInteractionResponseConfigScoreMaxMax = 10;
 
 export const updateInteractionResponseConfigOpacityMin = 10;
 export const updateInteractionResponseConfigOpacityMax = 100;
@@ -445,8 +468,10 @@ export const UpdateInteractionResponse = zod.object({
   "question": zod.string().optional(),
   "options": zod.array(zod.string()).optional(),
   "correctOption": zod.int().optional(),
-  "emojis": zod.array(zod.string()).optional().describe('Emojis oferecidos nas interações react e score. Em score a ordem é a escala, do menor para o maior.'),
-  "allowMultiple": zod.boolean().optional().describe('React: permite marcar mais de um emoji. Em score a escolha é sempre única.'),
+  "emojis": zod.array(zod.string()).optional().describe('Emojis de reação oferecidos na interação react. Em score a escala vem de scoreEmoji e scoreMax.'),
+  "allowMultiple": zod.boolean().optional().describe('React: permite marcar mais de um emoji.'),
+  "scoreEmoji": zod.string().optional().describe('Score: o emoji repetido que forma a escala, como ⭐ ou ❤️.'),
+  "scoreMax": zod.int().min(updateInteractionResponseConfigScoreMaxMin).max(updateInteractionResponseConfigScoreMaxMax).optional().describe('Score: quantas vezes o emoji se repete. Cinco estrelas, três corações.'),
   "scaleMinLabel": zod.string().optional().describe('Score: rótulo da ponta baixa da escala.'),
   "scaleMaxLabel": zod.string().optional().describe('Score: rótulo da ponta alta da escala.'),
   "backgroundColor": zod.string().optional(),
@@ -712,6 +737,9 @@ export const DeleteCommentResponse = zod.void()
 /**
  * @summary List saved lead form templates
  */
+export const listFormTemplatesResponseConfigScoreMaxMin = 2;
+export const listFormTemplatesResponseConfigScoreMaxMax = 10;
+
 export const listFormTemplatesResponseConfigOpacityMin = 10;
 export const listFormTemplatesResponseConfigOpacityMax = 100;
 
@@ -740,8 +768,10 @@ export const ListFormTemplatesResponseItem = zod.object({
   "question": zod.string().optional(),
   "options": zod.array(zod.string()).optional(),
   "correctOption": zod.int().optional(),
-  "emojis": zod.array(zod.string()).optional().describe('Emojis oferecidos nas interações react e score. Em score a ordem é a escala, do menor para o maior.'),
-  "allowMultiple": zod.boolean().optional().describe('React: permite marcar mais de um emoji. Em score a escolha é sempre única.'),
+  "emojis": zod.array(zod.string()).optional().describe('Emojis de reação oferecidos na interação react. Em score a escala vem de scoreEmoji e scoreMax.'),
+  "allowMultiple": zod.boolean().optional().describe('React: permite marcar mais de um emoji.'),
+  "scoreEmoji": zod.string().optional().describe('Score: o emoji repetido que forma a escala, como ⭐ ou ❤️.'),
+  "scoreMax": zod.int().min(listFormTemplatesResponseConfigScoreMaxMin).max(listFormTemplatesResponseConfigScoreMaxMax).optional().describe('Score: quantas vezes o emoji se repete. Cinco estrelas, três corações.'),
   "scaleMinLabel": zod.string().optional().describe('Score: rótulo da ponta baixa da escala.'),
   "scaleMaxLabel": zod.string().optional().describe('Score: rótulo da ponta alta da escala.'),
   "backgroundColor": zod.string().optional(),
@@ -765,6 +795,9 @@ export const ListFormTemplatesResponse = zod.array(ListFormTemplatesResponseItem
 /**
  * @summary Save a lead form configuration as a reusable template
  */
+
+export const createFormTemplateBodyConfigScoreMaxMin = 2;
+export const createFormTemplateBodyConfigScoreMaxMax = 10;
 
 export const createFormTemplateBodyConfigOpacityMin = 10;
 export const createFormTemplateBodyConfigOpacityMax = 100;
@@ -793,8 +826,10 @@ export const CreateFormTemplateBody = zod.object({
   "question": zod.string().optional(),
   "options": zod.array(zod.string()).optional(),
   "correctOption": zod.int().optional(),
-  "emojis": zod.array(zod.string()).optional().describe('Emojis oferecidos nas interações react e score. Em score a ordem é a escala, do menor para o maior.'),
-  "allowMultiple": zod.boolean().optional().describe('React: permite marcar mais de um emoji. Em score a escolha é sempre única.'),
+  "emojis": zod.array(zod.string()).optional().describe('Emojis de reação oferecidos na interação react. Em score a escala vem de scoreEmoji e scoreMax.'),
+  "allowMultiple": zod.boolean().optional().describe('React: permite marcar mais de um emoji.'),
+  "scoreEmoji": zod.string().optional().describe('Score: o emoji repetido que forma a escala, como ⭐ ou ❤️.'),
+  "scoreMax": zod.int().min(createFormTemplateBodyConfigScoreMaxMin).max(createFormTemplateBodyConfigScoreMaxMax).optional().describe('Score: quantas vezes o emoji se repete. Cinco estrelas, três corações.'),
   "scaleMinLabel": zod.string().optional().describe('Score: rótulo da ponta baixa da escala.'),
   "scaleMaxLabel": zod.string().optional().describe('Score: rótulo da ponta alta da escala.'),
   "backgroundColor": zod.string().optional(),
@@ -811,6 +846,9 @@ export const CreateFormTemplateBody = zod.object({
   "buttonTextColor": zod.string().optional().describe('Cor do texto do botão em HEX (#RRGGBB).')
 }).describe('Kind-specific configuration payload')
 })
+
+export const createFormTemplateResponseConfigScoreMaxMin = 2;
+export const createFormTemplateResponseConfigScoreMaxMax = 10;
 
 export const createFormTemplateResponseConfigOpacityMin = 10;
 export const createFormTemplateResponseConfigOpacityMax = 100;
@@ -840,8 +878,10 @@ export const CreateFormTemplateResponse = zod.object({
   "question": zod.string().optional(),
   "options": zod.array(zod.string()).optional(),
   "correctOption": zod.int().optional(),
-  "emojis": zod.array(zod.string()).optional().describe('Emojis oferecidos nas interações react e score. Em score a ordem é a escala, do menor para o maior.'),
-  "allowMultiple": zod.boolean().optional().describe('React: permite marcar mais de um emoji. Em score a escolha é sempre única.'),
+  "emojis": zod.array(zod.string()).optional().describe('Emojis de reação oferecidos na interação react. Em score a escala vem de scoreEmoji e scoreMax.'),
+  "allowMultiple": zod.boolean().optional().describe('React: permite marcar mais de um emoji.'),
+  "scoreEmoji": zod.string().optional().describe('Score: o emoji repetido que forma a escala, como ⭐ ou ❤️.'),
+  "scoreMax": zod.int().min(createFormTemplateResponseConfigScoreMaxMin).max(createFormTemplateResponseConfigScoreMaxMax).optional().describe('Score: quantas vezes o emoji se repete. Cinco estrelas, três corações.'),
   "scaleMinLabel": zod.string().optional().describe('Score: rótulo da ponta baixa da escala.'),
   "scaleMaxLabel": zod.string().optional().describe('Score: rótulo da ponta alta da escala.'),
   "backgroundColor": zod.string().optional(),

@@ -167,9 +167,9 @@ function InteractionContent({ interaction, onComplete }: { interaction: Interact
     case "quiz":
       return <QuizView interaction={interaction} onComplete={onComplete} />;
     case "react":
-      return <EmojiView interaction={interaction} onComplete={onComplete} mode="react" />;
+      return <ReactView interaction={interaction} onComplete={onComplete} />;
     case "score":
-      return <EmojiView interaction={interaction} onComplete={onComplete} mode="score" />;
+      return <ScoreView interaction={interaction} onComplete={onComplete} />;
     case "button":
     case "hotspot":
       return <LinkButtonView interaction={interaction} onComplete={onComplete} />;
@@ -179,45 +179,24 @@ function InteractionContent({ interaction, onComplete }: { interaction: Interact
   }
 }
 
-/** Emojis padrão de cada modo, quando a interação foi criada sem lista. */
-const DEFAULT_EMOJIS = {
-  react: ["👏", "❤️", "😮", "🤔", "🔥"],
-  score: ["😞", "😐", "🙂", "😃", "🤩"],
-} as const;
+/** Reações oferecidas quando a interação foi criada sem lista própria. */
+const DEFAULT_REACTIONS = ["❤️", "👏", "😄", "😢", "🔥"];
+/** Escala padrão: cinco estrelas. */
+const DEFAULT_SCORE_EMOJI = "⭐";
+const DEFAULT_SCORE_MAX = 5;
 
-/**
- * React e Score compartilham a tela porque o gesto é o mesmo: escolher entre
- * emojis. O que muda é o significado — em react a ordem não quer dizer nada e
- * dá para marcar vários; em score a ordem é a escala e a escolha é única, e é
- * por isso que só ela grava um número.
- */
-function EmojiView({
-  interaction,
-  onComplete,
-  mode,
-}: {
-  interaction: Interaction;
-  onComplete: () => void;
-  mode: "react" | "score";
-}) {
-  const { config } = interaction;
-  const emojis = config.emojis?.length ? config.emojis : [...DEFAULT_EMOJIS[mode]];
-  const multiple = mode === "react" && config.allowMultiple !== false;
-  const [picked, setPicked] = useState<number[]>([]);
-  const [sent, setSent] = useState(false);
+/** Guarda a resposta como lead, sem deixar uma falha travar a interação. */
+function useAnswer(interaction: Interaction, onComplete: () => void) {
   const submit = useSubmitLead();
-
-  const send = async (indexes: number[]) => {
-    setSent(true);
+  return async (answer: string, extra?: Record<string, string>) => {
     try {
       await submit.mutateAsync({
         id: interaction.id,
         data: {
           data: {
-            question: config.question || interaction.title,
-            answer: indexes.map((i) => emojis[i] ?? "").join(" "),
-            // A nota é 1 a N seguindo a ordem da escala; em react não existe.
-            ...(mode === "score" ? { score: String((indexes[0] ?? 0) + 1) } : {}),
+            question: interaction.config.question || interaction.title,
+            answer,
+            ...(extra ?? {}),
           },
         },
       });
@@ -226,12 +205,45 @@ function EmojiView({
     }
     setTimeout(onComplete, 1400);
   };
+}
+
+function ThanksView({ mark, message }: { mark: string; message?: string }) {
+  return (
+    <div className="h-full flex flex-col items-center justify-center p-6 text-center animate-in fade-in zoom-in duration-500">
+      <div className="text-4xl mb-3">{mark}</div>
+      <p className="text-lg font-medium">{message || "Obrigado!"}</p>
+    </div>
+  );
+}
+
+/**
+ * React: emojis de reação soltos, sem ordem nem valência. Clicar num deles é a
+ * resposta inteira — o coração, a carinha triste, a feliz.
+ */
+function ReactView({
+  interaction,
+  onComplete,
+}: {
+  interaction: Interaction;
+  onComplete: () => void;
+}) {
+  const { config } = interaction;
+  const emojis = config.emojis?.length ? config.emojis : DEFAULT_REACTIONS;
+  const multiple = config.allowMultiple === true;
+  const [picked, setPicked] = useState<number[]>([]);
+  const [sent, setSent] = useState(false);
+  const answer = useAnswer(interaction, onComplete);
+
+  const send = (indexes: number[]) => {
+    setSent(true);
+    void answer(indexes.map((i) => emojis[i] ?? "").join(" "));
+  };
 
   const choose = (index: number) => {
     if (sent) return;
     if (!multiple) {
       setPicked([index]);
-      void send([index]);
+      send([index]);
       return;
     }
     // Com várias marcações o envio espera o botão: senão o primeiro clique
@@ -243,10 +255,10 @@ function EmojiView({
 
   if (sent) {
     return (
-      <div className="h-full flex flex-col items-center justify-center p-6 text-center animate-in fade-in zoom-in duration-500">
-        <div className="text-4xl mb-3">{picked.map((i) => emojis[i]).join(" ")}</div>
-        <p className="text-lg font-medium">{config.successMessage || "Obrigado!"}</p>
-      </div>
+      <ThanksView
+        mark={picked.map((i) => emojis[i]).join(" ")}
+        message={config.successMessage}
+      />
     );
   }
 
@@ -263,7 +275,6 @@ function EmojiView({
             key={i}
             type="button"
             onClick={() => choose(i)}
-            aria-label={`Opção ${i + 1}`}
             aria-pressed={picked.includes(i)}
             className={`text-3xl leading-none p-2.5 rounded-xl transition-transform hover:scale-110 ${
               picked.includes(i) ? "bg-white/20 scale-110" : "bg-white/5"
@@ -274,23 +285,88 @@ function EmojiView({
         ))}
       </div>
 
-      {mode === "score" && (config.scaleMinLabel || config.scaleMaxLabel) && (
-        <div className="flex justify-between mt-2 px-1 text-xs opacity-70">
-          <span>{config.scaleMinLabel}</span>
-          <span>{config.scaleMaxLabel}</span>
-        </div>
-      )}
-
       {multiple && (
         <button
           type="button"
           disabled={picked.length === 0}
-          onClick={() => void send(picked)}
+          onClick={() => send(picked)}
           className="mt-5 mx-auto px-5 py-2 rounded-lg font-medium disabled:opacity-40"
           style={{ backgroundColor: "var(--primary)", color: "#fff" }}
         >
           {config.buttonLabel || "Enviar"}
         </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Score: um emoji só, repetido, formando uma escala — cinco estrelas, três
+ * corações. Escolher o terceiro acende os três primeiros, como em qualquer
+ * avaliação por estrelas, e é esse número que fica guardado.
+ */
+function ScoreView({
+  interaction,
+  onComplete,
+}: {
+  interaction: Interaction;
+  onComplete: () => void;
+}) {
+  const { config } = interaction;
+  const emoji = config.scoreEmoji || DEFAULT_SCORE_EMOJI;
+  const max = Math.min(10, Math.max(2, config.scoreMax ?? DEFAULT_SCORE_MAX));
+  const [hover, setHover] = useState(0);
+  const [picked, setPicked] = useState(0);
+  const [sent, setSent] = useState(false);
+  const answer = useAnswer(interaction, onComplete);
+
+  const choose = (value: number) => {
+    if (sent) return;
+    setPicked(value);
+    setSent(true);
+    void answer(`${value}/${max}`, { score: String(value) });
+  };
+
+  if (sent) {
+    return (
+      <ThanksView mark={emoji.repeat(picked)} message={config.successMessage} />
+    );
+  }
+
+  // O passar do mouse acende até ali: sem isso a escala não comunica que é
+  // acumulativa, e vira só uma fileira de figurinhas iguais.
+  const lit = hover || picked;
+
+  return (
+    <div className="h-full flex flex-col justify-center p-6 overflow-y-auto no-scrollbar">
+      {config.headline && (
+        <h2 className="text-xl font-semibold mb-1 leading-tight">{config.headline}</h2>
+      )}
+      <p className="text-lg font-medium mb-4">{config.question || interaction.title}</p>
+
+      <div className="flex items-center justify-center gap-1" onMouseLeave={() => setHover(0)}>
+        {Array.from({ length: max }, (_, i) => i + 1).map((value) => (
+          <button
+            key={value}
+            type="button"
+            onMouseEnter={() => setHover(value)}
+            onFocus={() => setHover(value)}
+            onClick={() => choose(value)}
+            aria-label={`${value} de ${max}`}
+            className={`text-3xl leading-none p-1.5 transition-all ${
+              value <= lit ? "scale-110" : "grayscale opacity-35"
+            }`}
+          >
+            {emoji}
+          </button>
+        ))}
+      </div>
+
+      {(config.scaleMinLabel || config.scaleMaxLabel) && (
+        <div className="flex justify-between mt-2 px-2 text-xs opacity-70">
+          <span>{config.scaleMinLabel}</span>
+          <span>{config.scaleMaxLabel}</span>
+        </div>
       )}
     </div>
   );

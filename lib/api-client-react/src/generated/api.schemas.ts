@@ -174,10 +174,18 @@ export interface InteractionConfig {
   question?: string;
   options?: string[];
   correctOption?: number;
-  /** Emojis oferecidos nas interações react e score. Em score a ordem é a escala, do menor para o maior. */
+  /** Emojis de reação oferecidos na interação react. Em score a escala vem de scoreEmoji e scoreMax. */
   emojis?: string[];
-  /** React: permite marcar mais de um emoji. Em score a escolha é sempre única. */
+  /** React: permite marcar mais de um emoji. */
   allowMultiple?: boolean;
+  /** Score: o emoji repetido que forma a escala, como ⭐ ou ❤️. */
+  scoreEmoji?: string;
+  /**
+     * Score: quantas vezes o emoji se repete. Cinco estrelas, três corações.
+     * @minimum 2
+     * @maximum 10
+     */
+  scoreMax?: number;
   /** Score: rótulo da ponta baixa da escala. */
   scaleMinLabel?: string;
   /** Score: rótulo da ponta alta da escala. */
