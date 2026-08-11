@@ -1,4 +1,5 @@
 import { FFmpeg } from "@ffmpeg/ffmpeg";
+import { toBlobURL } from "@ffmpeg/util";
 
 /**
  * Junção das partes e conversão para MP4, no próprio navegador.
@@ -21,17 +22,33 @@ export interface FfmpegProgress {
   ratio: number;
 }
 
+/**
+ * Últimas linhas do ffmpeg. O ouvinte só pode ser registrado uma vez, na
+ * criação, mas o núcleo é reaproveitado entre operações — guardar num buffer
+ * comum é o que faz a mensagem de erro chegar também da segunda chamada em
+ * diante, e não só da primeira.
+ */
+const logBuffer: string[] = [];
+const LOG_KEEP = 40;
+
 /** Carrega o núcleo uma vez e reaproveita: são 32 MB de wasm. */
-async function getFfmpeg(onLog?: (line: string) => void): Promise<FFmpeg> {
+async function getFfmpeg(): Promise<FFmpeg> {
   if (instance) return instance;
   if (loading) return loading;
 
   loading = (async () => {
     const ffmpeg = new FFmpeg();
-    if (onLog) ffmpeg.on("log", ({ message }) => onLog(message));
+    ffmpeg.on("log", ({ message }) => {
+      logBuffer.push(message);
+      if (logBuffer.length > LOG_KEEP) logBuffer.shift();
+    });
+    // Baixamos o núcleo e o entregamos como blob. Passar a URL direta faz o
+    // servidor de desenvolvimento tratar o arquivo como módulo dele e servir
+    // outra coisa, e o worker morre com "failed to fetch dynamically imported
+    // module". Como blob, o pipeline do bundler não entra no caminho.
     await ffmpeg.load({
-      coreURL: `${CORE_BASE}/ffmpeg-core.js`,
-      wasmURL: `${CORE_BASE}/ffmpeg-core.wasm`,
+      coreURL: await toBlobURL(`${CORE_BASE}/ffmpeg-core.js`, "text/javascript"),
+      wasmURL: await toBlobURL(`${CORE_BASE}/ffmpeg-core.wasm`, "application/wasm"),
     });
     instance = ffmpeg;
     return ffmpeg;
@@ -64,11 +81,17 @@ async function writeParts(ffmpeg: FFmpeg, parts: Blob[]): Promise<string[]> {
  * transformava uma falha do ffmpeg num arquivo de zero byte entregue como se
  * fosse resultado bom.
  */
-async function run(ffmpeg: FFmpeg, args: string[], log: string[]): Promise<void> {
+async function run(ffmpeg: FFmpeg, args: string[]): Promise<void> {
+  const mark = logBuffer.length;
   const code = await ffmpeg.exec(args);
-  if (code !== 0) {
-    throw new Error(`ffmpeg falhou (código ${code}). ${log.slice(-8).join(" ")}`);
-  }
+  if (code === 0) return;
+  // Só as linhas desta execução, e só as que explicam alguma coisa: o ffmpeg
+  // despeja muita informação de build antes de chegar ao erro.
+  const relevant = logBuffer
+    .slice(mark)
+    .filter((line) => /error|invalid|does not contain|no such|failed/i.test(line));
+  const detail = relevant.length ? relevant.slice(-3).join(" ") : logBuffer.slice(-3).join(" ");
+  throw new Error(`ffmpeg falhou (código ${code}). ${detail}`.trim());
 }
 
 /** Lê o resultado exigindo que ele exista e tenha conteúdo. */
@@ -109,8 +132,7 @@ export async function joinParts(
   if (parts.length === 0) throw new Error("Nada para juntar.");
   if (parts.length === 1) return parts[0]!;
 
-  const log: string[] = [];
-  const ffmpeg = await getFfmpeg((line) => log.push(line));
+  const ffmpeg = await getFfmpeg();
   if (onProgress) ffmpeg.on("progress", ({ progress }) => onProgress({ ratio: progress }));
 
   const names = await writeParts(ffmpeg, parts);
@@ -121,11 +143,7 @@ export async function joinParts(
 
   const outName = "joined.webm";
   try {
-    await run(
-      ffmpeg,
-      ["-f", "concat", "-safe", "0", "-i", listName, "-c", "copy", outName],
-      log,
-    );
+    await run(ffmpeg, ["-f", "concat", "-safe", "0", "-i", listName, "-c", "copy", outName]);
     return await readOutput(ffmpeg, outName, "video/webm");
   } finally {
     await cleanup(ffmpeg, [...names, listName, outName]);
@@ -141,8 +159,7 @@ export async function toMp4(
   source: Blob,
   onProgress?: (progress: FfmpegProgress) => void,
 ): Promise<Blob> {
-  const log: string[] = [];
-  const ffmpeg = await getFfmpeg((line) => log.push(line));
+  const ffmpeg = await getFfmpeg();
   if (onProgress) ffmpeg.on("progress", ({ progress }) => onProgress({ ratio: progress }));
 
   const inName = "input.webm";
@@ -152,16 +169,15 @@ export async function toMp4(
   try {
     try {
       // Caminho barato: copia o vídeo, recodifica só o áudio.
-      await run(ffmpeg, ["-i", inName, "-c:v", "copy", "-c:a", "aac", outName], log);
+      await run(ffmpeg, ["-i", inName, "-c:v", "copy", "-c:a", "aac", outName]);
       return await readOutput(ffmpeg, outName, "video/mp4");
     } catch {
       // Gravado em VP8/VP9: não há como copiar, o vídeo precisa ser recodificado.
-      await run(
-        ffmpeg,
-        // eslint-disable-next-line prettier/prettier
-        ["-i", inName, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac", "-y", outName],
-        log,
-      );
+      await run(ffmpeg, [
+        "-i", inName,
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+        "-c:a", "aac", "-y", outName,
+      ]);
       return await readOutput(ffmpeg, outName, "video/mp4");
     }
   } finally {
@@ -174,15 +190,14 @@ export async function toWav(
   source: Blob,
   onProgress?: (progress: FfmpegProgress) => void,
 ): Promise<Blob> {
-  const log: string[] = [];
-  const ffmpeg = await getFfmpeg((line) => log.push(line));
+  const ffmpeg = await getFfmpeg();
   if (onProgress) ffmpeg.on("progress", ({ progress }) => onProgress({ ratio: progress }));
 
   const inName = "input-audio.webm";
   const outName = "output.wav";
   await ffmpeg.writeFile(inName, new Uint8Array(await source.arrayBuffer()));
   try {
-    await run(ffmpeg, ["-i", inName, "-vn", "-acodec", "pcm_s16le", outName], log);
+    await run(ffmpeg, ["-i", inName, "-vn", "-acodec", "pcm_s16le", outName]);
     return await readOutput(ffmpeg, outName, "audio/wav");
   } finally {
     await cleanup(ffmpeg, [inName, outName]);

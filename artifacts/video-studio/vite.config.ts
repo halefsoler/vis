@@ -45,6 +45,15 @@ export default defineConfig({
         ]
       : []),
   ],
+  optimizeDeps: {
+    // O @ffmpeg/ffmpeg cria seu worker com `new URL("./worker.js",
+    // import.meta.url)`. Pré-empacotado, esse caminho aponta para
+    // node_modules/.vite/deps/worker.js, que o Vite não gera — o worker dá 404,
+    // ninguém responde, e o carregamento do conversor fica pendurado sem erro.
+    // Servido da pasta original, o caminho relativo encontra o arquivo de fato.
+    // Só afeta o desenvolvimento: no build o Rollup emite o worker como asset.
+    exclude: ['@ffmpeg/ffmpeg'],
+  },
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, 'src'),
