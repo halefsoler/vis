@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { Interaction, Branding, useUpdateInteraction, getListInteractionsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { X, GripHorizontal } from "lucide-react";
-import { LeadFormPreview, QuizPreview, ButtonPreview, ReactPreview, ScorePreview } from "./interaction-node";
+import { LeadFormPreview, QuizPreview, ButtonPreview, ReactPreview, ScorePreview, GuidelinePreview } from "./interaction-node";
 import { Button } from "@/components/ui/button";
 import { ScaledContent } from "@/components/scaled-content";
 
@@ -288,6 +288,8 @@ export function VideoOverlay({
               <ReactPreview config={config} isEditable={false} />
             ) : interaction.kind === 'score' ? (
               <ScorePreview config={config} isEditable={false} />
+            ) : interaction.kind === 'guideline' ? (
+              <GuidelinePreview config={config} isEditable={false} />
             ) : interaction.kind === 'button' ? (
               <ButtonPreview config={config} interaction={interaction} isEditable={false} />
             ) : (

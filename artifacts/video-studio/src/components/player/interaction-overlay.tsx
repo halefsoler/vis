@@ -173,6 +173,8 @@ function InteractionContent({ interaction, onComplete }: { interaction: Interact
       return <ReactView interaction={interaction} onComplete={onComplete} />;
     case "score":
       return <ScoreView interaction={interaction} onComplete={onComplete} />;
+    case "guideline":
+      return <GuidelineView interaction={interaction} onComplete={onComplete} />;
     case "button":
     case "hotspot":
       return <LinkButtonView interaction={interaction} onComplete={onComplete} />;
@@ -371,6 +373,52 @@ function ScoreView({
           <span>{config.scaleMaxLabel}</span>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Guideline: orientações para ler antes de seguir. Não coleta resposta, então
+ * não registra lead nenhum — o único desfecho é o espectador confirmar que
+ * leu e o vídeo continuar.
+ */
+function GuidelineView({
+  interaction,
+  onComplete,
+}: {
+  interaction: Interaction;
+  onComplete: () => void;
+}) {
+  const { config } = interaction;
+  const bullets = config.bullets || [];
+
+  return (
+    <div className="h-full flex flex-col p-6 overflow-y-auto no-scrollbar">
+      {config.headline && (
+        <h2 className="text-xl font-semibold mb-1 leading-tight">{config.headline}</h2>
+      )}
+      <p className="text-lg font-medium mb-4">{config.question || interaction.title}</p>
+
+      <ul className="space-y-2.5 flex-1">
+        {bullets.map((item, i) => (
+          <li key={i} className="flex items-start gap-2.5 text-sm">
+            <span
+              className="mt-1.5 w-1.5 h-1.5 rounded-full shrink-0"
+              style={{ backgroundColor: "var(--primary)" }}
+            />
+            <span>{item}</span>
+          </li>
+        ))}
+      </ul>
+
+      <button
+        type="button"
+        onClick={onComplete}
+        className="mt-5 self-start px-5 py-2 rounded-lg font-medium"
+        style={{ backgroundColor: "var(--primary)", color: "#fff" }}
+      >
+        {config.buttonLabel || "Entendi"}
+      </button>
     </div>
   );
 }

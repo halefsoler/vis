@@ -19,4 +19,5 @@ export const InteractionKind = {
   transition: 'transition',
   react: 'react',
   score: 'score',
+  guideline: 'guideline',
 } as const;

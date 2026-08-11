@@ -29,6 +29,8 @@ export interface InteractionConfig {
   emojis?: string[];
   /** React: permite marcar mais de um emoji. */
   allowMultiple?: boolean;
+  /** Guideline: tópicos de orientação mostrados ao espectador. */
+  bullets?: string[];
   /** Score: o emoji repetido que forma a escala, como ⭐ ou ❤️. */
   scoreEmoji?: string;
   /**

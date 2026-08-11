@@ -505,6 +505,8 @@ export function InteractionNode({ interaction, previewBox, branding, containerRe
               <ReactPreview config={localConfig} onChange={handleConfigChange} onSave={() => saveChanges()} isEditable={isSelected} />
             ) : interaction.kind === 'score' ? (
               <ScorePreview config={localConfig} onChange={handleConfigChange} onSave={() => saveChanges()} isEditable={isSelected} />
+            ) : interaction.kind === 'guideline' ? (
+              <GuidelinePreview config={localConfig} onChange={handleConfigChange} onSave={() => saveChanges()} isEditable={isSelected} />
             ) : interaction.kind === 'button' ? (
               <ButtonPreview config={localConfig} onChange={handleConfigChange} onSave={() => saveChanges()} isEditable={isSelected} interaction={interaction} />
             ) : (
@@ -1193,6 +1195,98 @@ export function ScorePreview({ config, onChange, onSave, isEditable }: any) {
           />
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Guideline: o momento de "contar" antes de mostrar. Uma lista de orientações
+ * que o espectador lê e confirma — não há resposta a dar, então o card fecha
+ * com um botão de seguir em frente em vez de coletar alguma coisa.
+ */
+export function GuidelinePreview({ config, onChange, onSave, isEditable }: any) {
+  const bullets: string[] = config.bullets || [];
+
+  const setBullets = (next: string[]) => {
+    onChange?.((c: any) => ({ ...c, bullets: next }));
+    onSave?.();
+  };
+
+  return (
+    <div className="h-full flex flex-col p-6 overflow-y-auto no-scrollbar" data-node-scroll="true">
+      <h2 className="text-xl font-semibold leading-tight mb-4">
+        <InlineEditableText
+          isEditable={isEditable}
+          multiline
+          value={config.question || ""}
+          placeholder="Antes de continuar"
+          onChange={(v: string) => onChange?.((c: any) => ({ ...c, question: v }))}
+          onSave={onSave}
+        />
+      </h2>
+
+      <ul className="space-y-2 flex-1">
+        {bullets.map((item, i) => (
+          <li key={i} className="flex items-start gap-2.5 group/item">
+            <span
+              className="mt-1.5 w-1.5 h-1.5 rounded-full shrink-0"
+              style={{ backgroundColor: 'var(--primary)' }}
+            />
+            <div className="flex-1 text-sm">
+              <InlineEditableText
+                isEditable={isEditable}
+                value={item}
+                placeholder={`Orientação ${i + 1}`}
+                onChange={(v: string) => {
+                  const next = [...bullets];
+                  next[i] = v;
+                  onChange?.((c: any) => ({ ...c, bullets: next }));
+                }}
+                onSave={onSave}
+              />
+            </div>
+            {isEditable && bullets.length > 1 && (
+              <button
+                onClick={() => setBullets(bullets.filter((_, j) => j !== i))}
+                className="opacity-0 group-hover/item:opacity-100 text-white/40 hover:text-red-400 shrink-0"
+                aria-label="Remover orientação"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      {isEditable && (
+        <button
+          onClick={() => setBullets([...bullets, ""])}
+          className="mt-2 self-start text-xs flex items-center gap-1.5 text-white/50 hover:text-white"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          Adicionar orientação
+        </button>
+      )}
+
+      <div className="mt-4">
+        <button
+          disabled={isEditable}
+          className="px-4 py-2 text-sm font-medium"
+          style={{
+            backgroundColor: 'var(--primary)',
+            color: '#fff',
+            borderRadius: 'calc(var(--radius) - 2px)',
+          }}
+        >
+          <InlineEditableText
+            isEditable={isEditable}
+            value={config.buttonLabel || ""}
+            placeholder="Entendi"
+            onChange={(v: string) => onChange?.((c: any) => ({ ...c, buttonLabel: v }))}
+            onSave={onSave}
+          />
+        </button>
+      </div>
     </div>
   );
 }

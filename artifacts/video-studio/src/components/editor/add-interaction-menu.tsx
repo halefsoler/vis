@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { InteractionConfig, useCreateInteraction, getListInteractionsQueryKey, useListFormTemplates, useDeleteFormTemplate, getListFormTemplatesQueryKey } from "@workspace/api-client-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { Plus, Type, Image as ImageIcon, Video as VideoIcon, Link as LinkIcon, Crosshair, Zap, Smile, Star, Bookmark, Trash2, Search } from "lucide-react";
+import { Plus, Type, Image as ImageIcon, Video as VideoIcon, Link as LinkIcon, Crosshair, Zap, Smile, Star, ListChecks, Bookmark, Trash2, Search } from "lucide-react";
 import React, { useState } from "react";
 import { FORM_PRESETS, BLANK_FORM_PRESET } from "./form-presets";
 import { useConfirm } from "@/components/confirm-dialog";
@@ -61,6 +61,18 @@ export function AddInteractionMenu({ videoId, currentTime, disabled, onAdd, trig
           // não existe resposta melhor que outra.
           emojis: ["❤️", "👏", "😄", "😢", "🔥"],
           successMessage: "Obrigado!",
+        };
+      case 'guideline':
+        return {
+          question: "Antes de continuar",
+          // Orientações que o espectador lê e segue; não há resposta a dar,
+          // então o card fecha com um botão de seguir em frente.
+          bullets: [
+            "Tenha o material em mãos",
+            "Siga os passos na ordem",
+            "Pause quando precisar",
+          ],
+          buttonLabel: "Entendi",
         };
       case 'score':
         return {
@@ -165,6 +177,13 @@ export function AddInteractionMenu({ videoId, currentTime, disabled, onAdd, trig
       icon: Smile,
       keywords: normalize('react reacao emoji curtir aplauso sentimento'),
       onPick: () => handleAdd('react', 'React'),
+    },
+    {
+      key: 'guideline',
+      label: 'Guideline',
+      icon: ListChecks,
+      keywords: normalize('guideline orientacao instrucoes passos regras topicos aviso'),
+      onPick: () => handleAdd('guideline', 'Guideline'),
     },
     {
       key: 'score',
@@ -276,6 +295,7 @@ export function AddInteractionMenu({ videoId, currentTime, disabled, onAdd, trig
         <MenuItem icon={Zap} label="Quiz" onClick={() => handleAdd('quiz', 'Quiz')} />
         <MenuItem icon={Smile} label="React" onClick={() => handleAdd('react', 'React')} />
         <MenuItem icon={Star} label="Score" onClick={() => handleAdd('score', 'Score')} />
+        <MenuItem icon={ListChecks} label="Guideline" onClick={() => handleAdd('guideline', 'Guideline')} />
         </>
         )}
 

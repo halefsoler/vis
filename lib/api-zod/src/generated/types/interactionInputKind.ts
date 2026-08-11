@@ -19,4 +19,5 @@ export const InteractionInputKind = {
   transition: 'transition',
   react: 'react',
   score: 'score',
+  guideline: 'guideline',
 } as const;

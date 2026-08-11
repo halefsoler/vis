@@ -92,6 +92,7 @@ export const InteractionKind = {
   transition: 'transition',
   react: 'react',
   score: 'score',
+  guideline: 'guideline',
 } as const;
 
 /**
@@ -189,6 +190,8 @@ export interface InteractionConfig {
   emojis?: string[];
   /** React: permite marcar mais de um emoji. */
   allowMultiple?: boolean;
+  /** Guideline: tópicos de orientação mostrados ao espectador. */
+  bullets?: string[];
   /** Score: o emoji repetido que forma a escala, como ⭐ ou ❤️. */
   scoreEmoji?: string;
   /**
@@ -290,6 +293,7 @@ export const InteractionInputKind = {
   transition: 'transition',
   react: 'react',
   score: 'score',
+  guideline: 'guideline',
 } as const;
 
 export type InteractionInputAction = typeof InteractionInputAction[keyof typeof InteractionInputAction];

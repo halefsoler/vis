@@ -849,7 +849,7 @@ components:
         videoId: { type: integer }
         kind:
           type: string
-          enum: [lead_form, quiz, image, video, button, hotspot, transition, react, score]
+          enum: [lead_form, quiz, image, video, button, hotspot, transition, react, score, guideline]
         title: { type: string }
         timeSec: { type: number }
         endTimeSec: { type: ["number", "null"] }
@@ -904,6 +904,10 @@ components:
         allowMultiple:
           type: boolean
           description: "React: permite marcar mais de um emoji."
+        bullets:
+          type: array
+          items: { type: string }
+          description: "Guideline: tópicos de orientação mostrados ao espectador."
         scoreEmoji:
           type: string
           description: "Score: o emoji repetido que forma a escala, como ⭐ ou ❤️."
@@ -966,7 +970,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [lead_form, quiz, image, video, button, hotspot, transition, react, score]
+          enum: [lead_form, quiz, image, video, button, hotspot, transition, react, score, guideline]
         title: { type: string, minLength: 1 }
         timeSec: { type: number }
         endTimeSec: { type: ["number", "null"] }
