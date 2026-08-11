@@ -114,7 +114,7 @@ interface InteractionNodeProps {
   ) => void;
   onSelect: () => void;
   onLiveBoxChange?: (id: number, box: { x: number; y: number; w: number; h: number } | null) => void;
-  onDragConnectStart?: (e: React.PointerEvent, id: number) => void;
+  onDragConnectStart?: (e: React.PointerEvent, id: number, side: 'top' | 'right' | 'bottom' | 'left') => void;
   onOpenComments?: () => void;
   onLiveChange?: (id: number, draft: Partial<Interaction> | null) => void;
 }
@@ -791,17 +791,30 @@ export function InteractionNode({ interaction, previewBox, branding, containerRe
           </svg>
         </div>
 
-        {/* Connection Handle (Right) */}
-        <div 
-          className="absolute top-1/2 -right-2.5 w-5 h-5 -translate-y-1/2 cursor-crosshair opacity-0 group-hover:opacity-100 transition-opacity z-20 flex items-center justify-center pointer-events-auto"
-          onPointerDown={(e) => {
-            e.stopPropagation();
-            e.preventDefault();
-            if (onDragConnectStart) onDragConnectStart(e, interaction.id);
-          }}
-        >
-          <div className="w-2.5 h-2.5 rounded-full bg-white border-2 border-[var(--bg)] shadow-md" />
-        </div>
+        {/* Âncoras de conexão nas quatro bordas. Sair pelo lado que aponta
+            para o destino evita que a linha atravesse o próprio card. */}
+        {(['top', 'right', 'bottom', 'left'] as const).map((side) => (
+          <div
+            key={side}
+            data-connect-side={side}
+            className={`absolute w-5 h-5 cursor-crosshair opacity-0 group-hover:opacity-100 transition-opacity z-20 flex items-center justify-center pointer-events-auto ${
+              side === 'top'
+                ? 'left-1/2 -top-2.5 -translate-x-1/2'
+                : side === 'bottom'
+                  ? 'left-1/2 -bottom-2.5 -translate-x-1/2'
+                  : side === 'left'
+                    ? 'top-1/2 -left-2.5 -translate-y-1/2'
+                    : 'top-1/2 -right-2.5 -translate-y-1/2'
+            }`}
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              if (onDragConnectStart) onDragConnectStart(e, interaction.id, side);
+            }}
+          >
+            <div className="w-2.5 h-2.5 rounded-full bg-white border-2 border-[var(--bg)] shadow-md" />
+          </div>
+        ))}
       </div>
     </div>
   );

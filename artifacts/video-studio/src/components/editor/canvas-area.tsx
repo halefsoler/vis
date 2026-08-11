@@ -227,15 +227,26 @@ export function CanvasArea({ video, branding, interactions, selectedId, currentT
     setPan({ x: 0, y: 0 });
   };
 
-  const handleDragConnectStart = (e: React.PointerEvent, originId: number) => {
+  const handleDragConnectStart = (
+    e: React.PointerEvent,
+    originId: number,
+    side: 'top' | 'right' | 'bottom' | 'left' = 'right',
+  ) => {
     if (!containerRef.current) return;
     
     const node = interactions.find(n => n.id === originId);
     if (!node) return;
 
+    // A linha nasce na borda de onde o usuário puxou, e não sempre à direita.
     const nodeBox = canvasBox(node);
-    const startX = nodeBox.x + nodeBox.w;
-    const startY = nodeBox.y + (nodeBox.h / 2);
+    const anchors = {
+      top: { x: nodeBox.x + nodeBox.w / 2, y: nodeBox.y },
+      right: { x: nodeBox.x + nodeBox.w, y: nodeBox.y + nodeBox.h / 2 },
+      bottom: { x: nodeBox.x + nodeBox.w / 2, y: nodeBox.y + nodeBox.h },
+      left: { x: nodeBox.x, y: nodeBox.y + nodeBox.h / 2 },
+    };
+    const startX = anchors[side].x;
+    const startY = anchors[side].y;
 
     const target = e.currentTarget;
     target.setPointerCapture(e.pointerId);
