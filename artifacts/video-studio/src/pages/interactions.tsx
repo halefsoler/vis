@@ -11,6 +11,8 @@ import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
 import { FloatingSidebar } from "@/components/floating-sidebar";
+import { InlineRename } from "@/components/inline-rename";
+import { useRenameVideo } from "@/hooks/use-rename-video";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ProfileDialog } from "@/components/editor/profile-dialog";
 import { CreateVideoDialog } from "@/components/create-video-dialog";
@@ -55,6 +57,7 @@ function PlaylistProbe({
 }
 
 export default function Interactions() {
+  const rename = useRenameVideo();
   const { data: videos = [], isLoading } = useListVideos();
   const { data: playlists = [] } = useListPlaylists();
   const [, setLocation] = useLocation();
@@ -141,7 +144,11 @@ export default function Interactions() {
                   </div>
 
                   <div className="p-4 flex-1 flex flex-col gap-2">
-                    <h3 className="font-medium truncate">{video.title}</h3>
+                    <InlineRename
+                      value={video.title}
+                      onSave={(next) => void rename(video.id, next)}
+                      className="font-medium truncate"
+                    />
 
                     <div className="flex flex-wrap items-center gap-1.5">
                       {video.source === "live" && (

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Interaction, Branding, useSubmitLead, useUpdateInteraction, getListInteractionsQueryKey, useListComments, getListCommentsQueryKey } from "@workspace/api-client-react";
-import { GripHorizontal, Settings2, Check, Loader2, X, ExternalLink, Plus, Trash2, Zap, Link as LinkIcon, Type, MousePointer2, ChevronDown, MessageSquare } from "lucide-react";
+import { GripHorizontal, Settings2, Check, Loader2, X, ExternalLink, Plus, Trash2, Zap, Smile, Star, Link as LinkIcon, Type, MousePointer2, ChevronDown, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -390,6 +390,8 @@ export function InteractionNode({ interaction, previewBox, branding, containerRe
     switch(interaction.kind) {
       case 'lead_form': return <Type className="w-3.5 h-3.5" />;
       case 'quiz': return <Zap className="w-3.5 h-3.5" />;
+      case 'react': return <Smile className="w-3.5 h-3.5" />;
+      case 'score': return <Star className="w-3.5 h-3.5" />;
       case 'button': return <LinkIcon className="w-3.5 h-3.5" />;
       default: return <MousePointer2 className="w-3.5 h-3.5" />;
     }
@@ -399,6 +401,8 @@ export function InteractionNode({ interaction, previewBox, branding, containerRe
     switch(interaction.kind) {
       case 'lead_form': return "Formulário";
       case 'quiz': return "Quiz";
+      case 'react': return "React";
+      case 'score': return "Score";
       case 'button': return "Botão";
       default: return "Interação";
     }

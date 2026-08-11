@@ -1,6 +1,6 @@
-import { FormInput, HelpCircle, Image as ImageIcon, Clapperboard, Link2, MousePointerClick, ArrowRightLeft } from "lucide-react";
+import { FormInput, HelpCircle, Image as ImageIcon, Clapperboard, Link2, MousePointerClick, ArrowRightLeft, Smile, Star } from "lucide-react";
 
-export type InteractionKind = 'lead_form' | 'quiz' | 'image' | 'video' | 'button' | 'hotspot' | 'transition';
+export type InteractionKind = 'lead_form' | 'quiz' | 'image' | 'video' | 'button' | 'hotspot' | 'transition' | 'react' | 'score';
 
 export const getInteractionMeta = (kind: string) => {
   switch (kind) {
@@ -18,6 +18,10 @@ export const getInteractionMeta = (kind: string) => {
       return { label: 'Hotspot', icon: MousePointerClick, color: 'text-cyan-400', bg: 'bg-cyan-400', bgSubtle: 'bg-cyan-400/20' };
     case 'transition':
       return { label: 'Transição', icon: ArrowRightLeft, color: 'text-indigo-400', bg: 'bg-indigo-400', bgSubtle: 'bg-indigo-400/20' };
+    case 'react':
+      return { label: 'React', icon: Smile, color: 'text-pink-400', bg: 'bg-pink-400', bgSubtle: 'bg-pink-400/20' };
+    case 'score':
+      return { label: 'Score', icon: Star, color: 'text-yellow-400', bg: 'bg-yellow-400', bgSubtle: 'bg-yellow-400/20' };
     default:
       return { label: 'Interação', icon: MousePointerClick, color: 'text-zinc-400', bg: 'bg-zinc-400', bgSubtle: 'bg-zinc-400/20' };
   }

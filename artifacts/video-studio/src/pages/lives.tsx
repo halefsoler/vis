@@ -5,6 +5,8 @@ import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
 import { FloatingSidebar } from "@/components/floating-sidebar";
+import { InlineRename } from "@/components/inline-rename";
+import { useRenameVideo } from "@/hooks/use-rename-video";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ProfileDialog } from "@/components/editor/profile-dialog";
@@ -21,6 +23,7 @@ function formatClock(totalSec: number): string {
  * foram enviados para receber cards.
  */
 export default function Lives() {
+  const rename = useRenameVideo();
   const { data: videos = [], isLoading } = useListVideos({
     query: { queryKey: getListVideosQueryKey() },
   });
@@ -92,7 +95,11 @@ export default function Lives() {
                   </div>
                 </div>
                 <div className="p-4">
-                  <h3 className="font-medium truncate">{video.title}</h3>
+                  <InlineRename
+                    value={video.title}
+                    onSave={(next) => void rename(video.id, next)}
+                    className="font-medium truncate"
+                  />
                   <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
                     <span className="flex items-center gap-1">
                       <Clock className="w-3 h-3" />

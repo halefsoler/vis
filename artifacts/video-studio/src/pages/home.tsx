@@ -10,6 +10,8 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { FloatingSidebar } from "@/components/floating-sidebar";
+import { InlineRename } from "@/components/inline-rename";
+import { useRenameVideo } from "@/hooks/use-rename-video";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ShimmerInput } from "@/components/ui/shimmer-input";
@@ -102,6 +104,7 @@ function Section({
 
 /** Só aparece quando existe gravação: seção vazia na home é ruído. */
 function RecentLives() {
+  const rename = useRenameVideo();
   const { data: all } = useListVideos();
   const lives = Array.isArray(all) ? all.filter((v) => v.source === "live") : [];
   if (lives.length === 0) return null;
@@ -123,7 +126,11 @@ function RecentLives() {
               )}
             </div>
             <div className="p-4">
-              <h3 className="font-medium truncate">{video.title}</h3>
+              <InlineRename
+                value={video.title}
+                onSave={(next) => void rename(video.id, next)}
+                className="font-medium truncate"
+              />
               <p className="text-xs text-muted-foreground mt-1">
                 {format(new Date(video.createdAt), "d 'de' MMM", { locale: ptBR })}
               </p>
@@ -185,6 +192,7 @@ function WorkspaceSummary() {
 }
 
 function VideosList() {
+  const rename = useRenameVideo();
   const { data: all, isLoading } = useListVideos();
   // Gravações da Live moram em /lives; aqui ficam só os vídeos de interação.
   const videos = Array.isArray(all) ? all.filter((v) => v.source !== "live") : all;
@@ -254,7 +262,11 @@ function VideosList() {
           </div>
           <CardContent className="p-5 flex items-start justify-between flex-1">
             <div className="flex-1 min-w-0 pr-4 cursor-pointer" onClick={() => setLocation(`/editor/${video.id}`)}>
-              <h3 className="text-lg text-foreground font-medium truncate">{video.title}</h3>
+              <InlineRename
+                value={video.title}
+                onSave={(next) => void rename(video.id, next)}
+                className="text-lg text-foreground font-medium truncate"
+              />
               <p className="text-sm text-muted-foreground mt-1 truncate">
                 {format(new Date(video.createdAt), "d 'de' MMMM", { locale: ptBR })}
               </p>

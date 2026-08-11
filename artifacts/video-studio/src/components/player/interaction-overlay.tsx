@@ -166,6 +166,10 @@ function InteractionContent({ interaction, onComplete }: { interaction: Interact
   switch (interaction.kind) {
     case "quiz":
       return <QuizView interaction={interaction} onComplete={onComplete} />;
+    case "react":
+      return <EmojiView interaction={interaction} onComplete={onComplete} mode="react" />;
+    case "score":
+      return <EmojiView interaction={interaction} onComplete={onComplete} mode="score" />;
     case "button":
     case "hotspot":
       return <LinkButtonView interaction={interaction} onComplete={onComplete} />;
@@ -173,6 +177,123 @@ function InteractionContent({ interaction, onComplete }: { interaction: Interact
     default:
       return <LeadFormView interaction={interaction} onComplete={onComplete} />;
   }
+}
+
+/** Emojis padrão de cada modo, quando a interação foi criada sem lista. */
+const DEFAULT_EMOJIS = {
+  react: ["👏", "❤️", "😮", "🤔", "🔥"],
+  score: ["😞", "😐", "🙂", "😃", "🤩"],
+} as const;
+
+/**
+ * React e Score compartilham a tela porque o gesto é o mesmo: escolher entre
+ * emojis. O que muda é o significado — em react a ordem não quer dizer nada e
+ * dá para marcar vários; em score a ordem é a escala e a escolha é única, e é
+ * por isso que só ela grava um número.
+ */
+function EmojiView({
+  interaction,
+  onComplete,
+  mode,
+}: {
+  interaction: Interaction;
+  onComplete: () => void;
+  mode: "react" | "score";
+}) {
+  const { config } = interaction;
+  const emojis = config.emojis?.length ? config.emojis : [...DEFAULT_EMOJIS[mode]];
+  const multiple = mode === "react" && config.allowMultiple !== false;
+  const [picked, setPicked] = useState<number[]>([]);
+  const [sent, setSent] = useState(false);
+  const submit = useSubmitLead();
+
+  const send = async (indexes: number[]) => {
+    setSent(true);
+    try {
+      await submit.mutateAsync({
+        id: interaction.id,
+        data: {
+          data: {
+            question: config.question || interaction.title,
+            answer: indexes.map((i) => emojis[i] ?? "").join(" "),
+            // A nota é 1 a N seguindo a ordem da escala; em react não existe.
+            ...(mode === "score" ? { score: String((indexes[0] ?? 0) + 1) } : {}),
+          },
+        },
+      });
+    } catch (err) {
+      console.error(err);
+    }
+    setTimeout(onComplete, 1400);
+  };
+
+  const choose = (index: number) => {
+    if (sent) return;
+    if (!multiple) {
+      setPicked([index]);
+      void send([index]);
+      return;
+    }
+    // Com várias marcações o envio espera o botão: senão o primeiro clique
+    // encerraria a interação antes de a pessoa terminar de escolher.
+    setPicked((prev) =>
+      prev.includes(index) ? prev.filter((i) => i !== index) : [...prev, index],
+    );
+  };
+
+  if (sent) {
+    return (
+      <div className="h-full flex flex-col items-center justify-center p-6 text-center animate-in fade-in zoom-in duration-500">
+        <div className="text-4xl mb-3">{picked.map((i) => emojis[i]).join(" ")}</div>
+        <p className="text-lg font-medium">{config.successMessage || "Obrigado!"}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-full flex flex-col justify-center p-6 overflow-y-auto no-scrollbar">
+      {config.headline && (
+        <h2 className="text-xl font-semibold mb-1 leading-tight">{config.headline}</h2>
+      )}
+      <p className="text-lg font-medium mb-4">{config.question || interaction.title}</p>
+
+      <div className="flex items-center justify-center gap-2 flex-wrap">
+        {emojis.map((emoji, i) => (
+          <button
+            key={i}
+            type="button"
+            onClick={() => choose(i)}
+            aria-label={`Opção ${i + 1}`}
+            aria-pressed={picked.includes(i)}
+            className={`text-3xl leading-none p-2.5 rounded-xl transition-transform hover:scale-110 ${
+              picked.includes(i) ? "bg-white/20 scale-110" : "bg-white/5"
+            }`}
+          >
+            {emoji}
+          </button>
+        ))}
+      </div>
+
+      {mode === "score" && (config.scaleMinLabel || config.scaleMaxLabel) && (
+        <div className="flex justify-between mt-2 px-1 text-xs opacity-70">
+          <span>{config.scaleMinLabel}</span>
+          <span>{config.scaleMaxLabel}</span>
+        </div>
+      )}
+
+      {multiple && (
+        <button
+          type="button"
+          disabled={picked.length === 0}
+          onClick={() => void send(picked)}
+          className="mt-5 mx-auto px-5 py-2 rounded-lg font-medium disabled:opacity-40"
+          style={{ backgroundColor: "var(--primary)", color: "#fff" }}
+        >
+          {config.buttonLabel || "Enviar"}
+        </button>
+      )}
+    </div>
+  );
 }
 
 function LeadFormView({ interaction, onComplete }: { interaction: Interaction; onComplete: () => void }) {
