@@ -849,7 +849,7 @@ components:
         videoId: { type: integer }
         kind:
           type: string
-          enum: [lead_form, quiz, image, video, button, hotspot, transition]
+          enum: [lead_form, quiz, image, video, button, hotspot, transition, react, score]
         title: { type: string }
         timeSec: { type: number }
         endTimeSec: { type: ["number", "null"] }
@@ -897,6 +897,19 @@ components:
           type: array
           items: { type: string }
         correctOption: { type: integer }
+        emojis:
+          type: array
+          items: { type: string }
+          description: "Emojis oferecidos nas interações react e score. Em score a ordem é a escala, do menor para o maior."
+        allowMultiple:
+          type: boolean
+          description: "React: permite marcar mais de um emoji. Em score a escolha é sempre única."
+        scaleMinLabel:
+          type: string
+          description: "Score: rótulo da ponta baixa da escala."
+        scaleMaxLabel:
+          type: string
+          description: "Score: rótulo da ponta alta da escala."
         backgroundColor: { type: string }
         textColor: { type: string }
         accentColor: { type: string }
@@ -941,7 +954,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [lead_form, quiz, image, video, button, hotspot, transition]
+          enum: [lead_form, quiz, image, video, button, hotspot, transition, react, score]
         title: { type: string, minLength: 1 }
         timeSec: { type: number }
         endTimeSec: { type: ["number", "null"] }

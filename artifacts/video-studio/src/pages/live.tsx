@@ -35,6 +35,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useCursor } from "@/components/cursor-provider";
 import { useUploads } from "@/components/uploads-provider";
 import { uploadBlob } from "@/lib/upload";
+import { captureFirstFrame } from "@/lib/video-metadata";
 import { LiveSetupPanel } from "@/components/live/live-setup-panel";
 import { LiveHud } from "@/components/live/live-hud";
 import { FaceShapePicker } from "@/components/live/face-shape-picker";
@@ -71,6 +72,27 @@ function formatClock(totalSec: number): string {
   const m = Math.floor(totalSec / 60);
   const s = Math.floor(totalSec % 60);
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+/**
+ * Gera e envia a capa da gravação. Devolve null em qualquer falha: a capa é
+ * acessório, e perder a gravação inteira por causa dela seria desproporcional.
+ */
+async function captureThumbnail(
+  blob: Blob,
+  title: string,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    const frame = await captureFirstFrame(objectUrl);
+    if (!frame) return null;
+    return await uploadBlob(frame, `${title}.jpg`, "image/jpeg", { signal });
+  } catch {
+    return null;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
 }
 
 export default function LivePage() {
@@ -509,19 +531,34 @@ export default function LivePage() {
     source: "live" | "upload",
   ) => {
     startJob(title, async ({ setStep, setProgress, signal }) => {
+      // Um quadro da própria gravação vira a capa. Sem isso, a lista de Lives
+      // fica com cartões cinzas indistinguíveis entre si.
+      setStep("Gerando miniatura...");
+      setProgress(undefined);
+      const thumbnailUrl = await captureThumbnail(blob, title, signal);
+
       setStep("Enviando gravação...");
       setProgress(0);
-      const videoUrl = await uploadBlob(blob, `${title}.webm`, blob.type || "video/webm", {
-        signal,
-        onProgress: setProgress,
-      });
+      const extension = blob.type.includes("mp4") ? "mp4" : "webm";
+      const videoUrl = await uploadBlob(
+        blob,
+        `${title}.${extension}`,
+        blob.type || "video/webm",
+        { signal, onProgress: setProgress },
+      );
 
       setStep("Criando projeto...");
       setProgress(undefined);
       const vid = await createVideo.mutateAsync({
         // A duração vem do relógio da gravação: o WebM do MediaRecorder não
         // traz duração confiável nos metadados.
-        data: { title, videoUrl, durationSec: Math.round(durationSec), source },
+        data: {
+          title,
+          videoUrl,
+          durationSec: Math.round(durationSec),
+          source,
+          ...(thumbnailUrl ? { thumbnailUrl } : {}),
+        },
       });
       queryClient.invalidateQueries({ queryKey: getListVideosQueryKey() });
       queryClient.invalidateQueries({ queryKey: getGetSummaryQueryKey() });

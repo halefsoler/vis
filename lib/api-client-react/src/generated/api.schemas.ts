@@ -90,6 +90,8 @@ export const InteractionKind = {
   button: 'button',
   hotspot: 'hotspot',
   transition: 'transition',
+  react: 'react',
+  score: 'score',
 } as const;
 
 /**
@@ -172,6 +174,14 @@ export interface InteractionConfig {
   question?: string;
   options?: string[];
   correctOption?: number;
+  /** Emojis oferecidos nas interações react e score. Em score a ordem é a escala, do menor para o maior. */
+  emojis?: string[];
+  /** React: permite marcar mais de um emoji. Em score a escolha é sempre única. */
+  allowMultiple?: boolean;
+  /** Score: rótulo da ponta baixa da escala. */
+  scaleMinLabel?: string;
+  /** Score: rótulo da ponta alta da escala. */
+  scaleMaxLabel?: string;
   backgroundColor?: string;
   textColor?: string;
   accentColor?: string;
@@ -257,6 +267,8 @@ export const InteractionInputKind = {
   button: 'button',
   hotspot: 'hotspot',
   transition: 'transition',
+  react: 'react',
+  score: 'score',
 } as const;
 
 export type InteractionInputAction = typeof InteractionInputAction[keyof typeof InteractionInputAction];

@@ -73,3 +73,62 @@ export function extractVideoMetadata(src: string): Promise<VideoMetadata> {
     video.src = src;
   });
 }
+
+/**
+ * Primeiro quadro visível de um vídeo, como JPEG.
+ *
+ * Existe separado de `extractVideoMetadata` porque o WebM do MediaRecorder não
+ * traz duração: qualquer busca proporcional ("10% do vídeo") não tem em que se
+ * apoiar. Aqui buscamos um instante fixo e curto, e se a busca não completar
+ * desenhamos o que já estiver decodificado, em vez de desistir.
+ */
+export function captureFirstFrame(src: string): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    const video = document.createElement("video");
+    video.preload = "auto";
+    video.muted = true;
+    video.playsInline = true;
+
+    let settled = false;
+    const finish = (blob: Blob | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      video.removeAttribute("src");
+      video.load();
+      resolve(blob);
+    };
+
+    const grab = () => {
+      try {
+        if (!video.videoWidth) return finish(null);
+        const canvas = document.createElement("canvas");
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return finish(null);
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob((blob) => finish(blob), "image/jpeg", 0.8);
+      } catch {
+        finish(null);
+      }
+    };
+
+    // Miniatura é acessório: se demorar, a gravação segue sem ela.
+    const timeout = setTimeout(grab, 8000);
+
+    video.onerror = () => finish(null);
+    video.onseeked = grab;
+    video.onloadeddata = () => {
+      // Não o quadro zero: no começo da gravação a imagem costuma estar preta
+      // ou meio montada, e a capa sairia inútil.
+      try {
+        video.currentTime = 0.2;
+      } catch {
+        grab();
+      }
+    };
+
+    video.src = src;
+  });
+}

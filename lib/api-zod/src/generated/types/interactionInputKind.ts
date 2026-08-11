@@ -17,4 +17,6 @@ export const InteractionInputKind = {
   button: 'button',
   hotspot: 'hotspot',
   transition: 'transition',
+  react: 'react',
+  score: 'score',
 } as const;

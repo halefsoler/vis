@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { InteractionConfig, useCreateInteraction, getListInteractionsQueryKey, useListFormTemplates, useDeleteFormTemplate, getListFormTemplatesQueryKey } from "@workspace/api-client-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { Plus, Type, Image as ImageIcon, Video as VideoIcon, Link as LinkIcon, Crosshair, Zap, Bookmark, Trash2, Search } from "lucide-react";
+import { Plus, Type, Image as ImageIcon, Video as VideoIcon, Link as LinkIcon, Crosshair, Zap, Smile, Star, Bookmark, Trash2, Search } from "lucide-react";
 import React, { useState } from "react";
 import { FORM_PRESETS, BLANK_FORM_PRESET } from "./form-presets";
 import { useConfirm } from "@/components/confirm-dialog";
@@ -53,6 +53,25 @@ export function AddInteractionMenu({ videoId, currentTime, disabled, onAdd, trig
           options: ["Opção A", "Opção B", "Opção C"],
           correctOption: 0,
           successMessage: "Resposta correta!",
+        };
+      case 'react':
+        return {
+          question: "O que você achou?",
+          // Reações sem valência definida: quem responde escolhe o que sentiu,
+          // e não há resposta melhor que outra.
+          emojis: ["👏", "❤️", "😮", "🤔", "🔥"],
+          allowMultiple: true,
+          successMessage: "Obrigado!",
+        };
+      case 'score':
+        return {
+          question: "Como você avalia?",
+          // Aqui a ordem é a escala: do pior para o melhor, da esquerda para a
+          // direita. É o que dá sentido ao número guardado na resposta.
+          emojis: ["😞", "😐", "🙂", "😃", "🤩"],
+          scaleMinLabel: "Ruim",
+          scaleMaxLabel: "Ótimo",
+          successMessage: "Obrigado pela nota!",
         };
       case 'button':
         return {
@@ -139,6 +158,20 @@ export function AddInteractionMenu({ videoId, currentTime, disabled, onAdd, trig
       icon: Zap,
       keywords: normalize('quiz pergunta questionario resposta enquete'),
       onPick: () => handleAdd('quiz', 'Quiz'),
+    },
+    {
+      key: 'react',
+      label: 'React',
+      icon: Smile,
+      keywords: normalize('react reacao emoji curtir aplauso sentimento'),
+      onPick: () => handleAdd('react', 'React'),
+    },
+    {
+      key: 'score',
+      label: 'Score',
+      icon: Star,
+      keywords: normalize('score nota avaliacao escala estrela satisfacao nps'),
+      onPick: () => handleAdd('score', 'Score'),
     },
   ];
 
@@ -241,6 +274,8 @@ export function AddInteractionMenu({ videoId, currentTime, disabled, onAdd, trig
         <MenuItem icon={LinkIcon} label="Botão" onClick={() => handleAdd('button', 'Botão')} />
         <MenuItem icon={Crosshair} label="Hotspot (Em breve)" disabled onClick={() => {}} />
         <MenuItem icon={Zap} label="Quiz" onClick={() => handleAdd('quiz', 'Quiz')} />
+        <MenuItem icon={Smile} label="React" onClick={() => handleAdd('react', 'React')} />
+        <MenuItem icon={Star} label="Score" onClick={() => handleAdd('score', 'Score')} />
         </>
         )}
 
