@@ -141,10 +141,19 @@ export async function joinParts(
   const list = names.map((name) => `file '${name}'`).join("\n");
   await ffmpeg.writeFile(listName, new TextEncoder().encode(list));
 
-  const outName = "joined.webm";
+  // O gravador prefere H.264, e o WebM não aceita esse codec — só VP8, VP9 e
+  // AV1. Copiar os fluxos para um .webm falha ao escrever o cabeçalho. Com
+  // H.264 o destino natural é MP4, onde a cópia do vídeo continua valendo; só
+  // o áudio vira AAC, porque Opus em MP4 quase não tem suporte nos players.
+  const isH264 = /h264|avc1/i.test(parts[0]!.type);
+  const outName = isH264 ? "joined.mp4" : "joined.webm";
+  const args = isH264
+    ? ["-c:v", "copy", "-c:a", "aac"]
+    : ["-c", "copy"];
+
   try {
-    await run(ffmpeg, ["-f", "concat", "-safe", "0", "-i", listName, "-c", "copy", outName]);
-    return await readOutput(ffmpeg, outName, "video/webm");
+    await run(ffmpeg, ["-f", "concat", "-safe", "0", "-i", listName, ...args, outName]);
+    return await readOutput(ffmpeg, outName, isH264 ? "video/mp4" : "video/webm");
   } finally {
     await cleanup(ffmpeg, [...names, listName, outName]);
   }

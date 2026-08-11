@@ -685,7 +685,7 @@ export default function LivePage() {
                             disabled={finishing}
                           >
                             <Square className="w-4 h-4" />
-                            Finalizar
+                            Renderizar
                           </Button>
                         </>
                       )}
@@ -717,7 +717,7 @@ export default function LivePage() {
                         ) : (
                           <Square className="w-4 h-4" />
                         )}
-                        Encerrar
+                        Renderizar
                       </Button>
                     </>
                   )}

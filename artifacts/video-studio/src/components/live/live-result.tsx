@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Combine,
   Download,
@@ -164,6 +164,17 @@ export function LiveResult({
       setJoining(false);
     }
   };
+  // Renderiza assim que a gravação termina: juntar era um passo manual que o
+  // usuário tinha de descobrir, e chegar à tela final com um vídeo inutilizável
+  // é pior do que esperar alguns segundos por ele pronto.
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || scenes.length < 2) return;
+    started.current = true;
+    void join();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scenes.length]);
+
   const [selectedId, setSelectedId] = useState(scenes[0]?.id ?? "");
 
   const selected = scenes.find((s) => s.id === selectedId) ?? scenes[0]!;
@@ -275,23 +286,24 @@ export function LiveResult({
         <div className="rounded-lg border border-primary/40 bg-primary/5 p-4 space-y-3">
           <div>
             <p className="text-sm font-medium">
-              Junte as {scenes.length} partes num vídeo só
+              {joining
+                ? `Renderizando as ${scenes.length} partes num vídeo só`
+                : `Renderizar as ${scenes.length} partes num vídeo só`}
             </p>
             <p className="text-[11px] text-muted-foreground leading-relaxed mt-1">
               Cada pausa fechou um arquivo próprio, e é isso que permitiu regravar só a
-              última parte. A junção é feita aqui no navegador, copiando os fluxos sem
-              recodificar — rápido, e sem enviar nada para lugar nenhum.
+              última parte. A renderização acontece aqui no navegador, copiando os fluxos
+              sem recodificar — rápido, e sem enviar nada para lugar nenhum.
             </p>
           </div>
 
-          <Button onClick={() => void join()} disabled={joining} className="gap-2">
-            {joining ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
+          {/* Sem falha, não há botão: a renderização já começou sozinha. */}
+          {!joining && (
+            <Button onClick={() => void join()} className="gap-2">
               <Combine className="w-4 h-4" />
-            )}
-            {joining ? "Juntando..." : "Juntar partes"}
-          </Button>
+              {joinError ? "Tentar de novo" : "Renderizar"}
+            </Button>
+          )}
 
           {joining && (
             <div className="space-y-1">
