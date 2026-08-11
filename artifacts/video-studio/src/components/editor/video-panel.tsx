@@ -106,6 +106,8 @@ export function VideoPanel({
     image: 'Imagens',
     video: 'Vídeos',
     transition: 'Transições',
+    react: 'Reações',
+    score: 'Notas',
   };
   const presentKinds = [...new Set(interactions.map(i => i.kind))];
   const kindFilters = [

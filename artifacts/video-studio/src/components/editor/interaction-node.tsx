@@ -498,6 +498,10 @@ export function InteractionNode({ interaction, previewBox, branding, containerRe
           <ScaledContent>
             {interaction.kind === 'quiz' ? (
               <QuizPreview config={localConfig} onChange={handleConfigChange} onSave={() => saveChanges()} isEditable={isSelected} interaction={interaction} />
+            ) : interaction.kind === 'react' ? (
+              <ReactPreview config={localConfig} onChange={handleConfigChange} onSave={() => saveChanges()} isEditable={isSelected} />
+            ) : interaction.kind === 'score' ? (
+              <ScorePreview config={localConfig} onChange={handleConfigChange} onSave={() => saveChanges()} isEditable={isSelected} />
             ) : interaction.kind === 'button' ? (
               <ButtonPreview config={localConfig} onChange={handleConfigChange} onSave={() => saveChanges()} isEditable={isSelected} interaction={interaction} />
             ) : (
@@ -968,6 +972,196 @@ export function LeadFormPreview({ config, onChange, onSave, isEditable, interact
           </Button>
         </div>
       </form>
+    </div>
+  );
+}
+
+/** Reações do react, quando o cartão foi criado sem lista própria. */
+const REACT_FALLBACK = ["❤️", "👏", "😄", "😢", "🔥"];
+/** Emojis oferecidos na troca rápida, cobrindo reação e escala. */
+const EMOJI_CHOICES = ["❤️", "👏", "😄", "😢", "🔥", "⭐", "👍", "🎯", "💡", "🙌"];
+
+/**
+ * React no canvas: a fileira de reações, editável no lugar. Clicar num emoji
+ * abre a troca; o "+" acrescenta outro e o "x" remove.
+ */
+export function ReactPreview({ config, onChange, onSave, isEditable }: any) {
+  const emojis: string[] = config.emojis?.length ? config.emojis : REACT_FALLBACK;
+
+  const setEmojis = (next: string[]) => {
+    onChange?.((c: any) => ({ ...c, emojis: next }));
+    onSave?.();
+  };
+
+  return (
+    <div className="h-full flex flex-col justify-center p-6 overflow-y-auto no-scrollbar" data-node-scroll="true">
+      <h2 className="text-xl font-semibold leading-tight mb-4">
+        <InlineEditableText
+          isEditable={isEditable}
+          multiline
+          value={config.question || ""}
+          placeholder="O que você achou?"
+          onChange={(v: string) => onChange?.((c: any) => ({ ...c, question: v }))}
+          onSave={onSave}
+        />
+      </h2>
+
+      <div className="flex items-center justify-center gap-2 flex-wrap">
+        {emojis.map((emoji, i) => (
+          <div key={i} className="relative group/emoji">
+            {isEditable ? (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button className="text-3xl leading-none p-2 rounded-xl bg-white/5 hover:bg-white/15">
+                    {emoji}
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent className="w-56 p-2 bg-[#18181b] border-white/5" align="center">
+                  <div className="flex flex-wrap gap-1">
+                    {EMOJI_CHOICES.map((choice) => (
+                      <button
+                        key={choice}
+                        className="text-2xl p-1.5 rounded hover:bg-white/10"
+                        onClick={() => {
+                          const next = [...emojis];
+                          next[i] = choice;
+                          setEmojis(next);
+                        }}
+                      >
+                        {choice}
+                      </button>
+                    ))}
+                  </div>
+                </PopoverContent>
+              </Popover>
+            ) : (
+              <span className="text-3xl leading-none p-2 rounded-xl bg-white/5 inline-block">{emoji}</span>
+            )}
+            {isEditable && emojis.length > 1 && (
+              <button
+                onClick={() => setEmojis(emojis.filter((_, j) => j !== i))}
+                className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-500 text-white text-[10px] opacity-0 group-hover/emoji:opacity-100"
+                aria-label="Remover reação"
+              >
+                ×
+              </button>
+            )}
+          </div>
+        ))}
+        {isEditable && emojis.length < 8 && (
+          <button
+            onClick={() => setEmojis([...emojis, "👍"])}
+            className="w-11 h-11 rounded-xl border border-dashed border-white/20 text-white/50 hover:text-white"
+            aria-label="Adicionar reação"
+          >
+            +
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Score no canvas: a escala montada por repetição. Quem edita escolhe o emoji
+ * e quantas vezes ele se repete; o resto do cartão é consequência disso.
+ */
+export function ScorePreview({ config, onChange, onSave, isEditable }: any) {
+  const emoji = config.scoreEmoji || "⭐";
+  const max = Math.min(10, Math.max(2, config.scoreMax ?? 5));
+
+  const patch = (changes: any) => {
+    onChange?.((c: any) => ({ ...c, ...changes }));
+    onSave?.();
+  };
+
+  return (
+    <div className="h-full flex flex-col justify-center p-6 overflow-y-auto no-scrollbar" data-node-scroll="true">
+      <h2 className="text-xl font-semibold leading-tight mb-4">
+        <InlineEditableText
+          isEditable={isEditable}
+          multiline
+          value={config.question || ""}
+          placeholder="Como você avalia?"
+          onChange={(v: string) => onChange?.((c: any) => ({ ...c, question: v }))}
+          onSave={onSave}
+        />
+      </h2>
+
+      <div className="flex items-center justify-center gap-1">
+        {Array.from({ length: max }, (_, i) => (
+          <span key={i} className="text-3xl leading-none p-1">
+            {emoji}
+          </span>
+        ))}
+      </div>
+
+      {isEditable && (
+        <div className="flex items-center justify-center gap-2 mt-4">
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="secondary" size="sm" className="gap-1.5 h-8">
+                <span className="text-base leading-none">{emoji}</span>
+                Emoji
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-56 p-2 bg-[#18181b] border-white/5" align="center">
+              <div className="flex flex-wrap gap-1">
+                {EMOJI_CHOICES.map((choice) => (
+                  <button
+                    key={choice}
+                    className="text-2xl p-1.5 rounded hover:bg-white/10"
+                    onClick={() => patch({ scoreEmoji: choice })}
+                  >
+                    {choice}
+                  </button>
+                ))}
+              </div>
+            </PopoverContent>
+          </Popover>
+
+          <div className="flex items-center gap-1">
+            <Button
+              variant="secondary"
+              size="sm"
+              className="h-8 w-8 p-0"
+              disabled={max <= 2}
+              onClick={() => patch({ scoreMax: max - 1 })}
+            >
+              −
+            </Button>
+            <span className="text-sm w-6 text-center">{max}</span>
+            <Button
+              variant="secondary"
+              size="sm"
+              className="h-8 w-8 p-0"
+              disabled={max >= 10}
+              onClick={() => patch({ scoreMax: max + 1 })}
+            >
+              +
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {(config.scaleMinLabel || config.scaleMaxLabel || isEditable) && (
+        <div className="flex justify-between mt-3 px-1 text-xs opacity-70">
+          <InlineEditableText
+            isEditable={isEditable}
+            value={config.scaleMinLabel || ""}
+            placeholder="Ruim"
+            onChange={(v: string) => onChange?.((c: any) => ({ ...c, scaleMinLabel: v }))}
+            onSave={onSave}
+          />
+          <InlineEditableText
+            isEditable={isEditable}
+            value={config.scaleMaxLabel || ""}
+            placeholder="Ótimo"
+            onChange={(v: string) => onChange?.((c: any) => ({ ...c, scaleMaxLabel: v }))}
+            onSave={onSave}
+          />
+        </div>
+      )}
     </div>
   );
 }
