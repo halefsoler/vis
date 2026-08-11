@@ -10,6 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Slider } from "@/components/ui/slider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { STEP_TEMPLATES } from "@/lib/step-templates";
 import { FORM_PRESETS, BLANK_FORM_PRESET, FormPreset } from "./form-presets";
 import { safeHttpUrl } from "@/lib/safe-url";
 import { ScaledContent } from "@/components/scaled-content";
@@ -1214,7 +1215,7 @@ export function GuidelinePreview({ config, onChange, onSave, isEditable }: any) 
 
   return (
     <div className="h-full flex flex-col p-6 overflow-y-auto no-scrollbar" data-node-scroll="true">
-      <h2 className="text-xl font-semibold leading-tight mb-4">
+      <h2 className="text-xl font-semibold leading-tight mb-3">
         <InlineEditableText
           isEditable={isEditable}
           multiline
@@ -1224,6 +1225,31 @@ export function GuidelinePreview({ config, onChange, onSave, isEditable }: any) 
           onSave={onSave}
         />
       </h2>
+
+      {/* Os mesmos modelos do roteiro da Live: quem grava e quem assiste
+          seguem a mesma estrutura, vista dos dois lados. */}
+      {isEditable && (
+        <div className="mb-3">
+          <Select
+            value=""
+            onValueChange={(id) => {
+              const template = STEP_TEMPLATES.find((t) => t.id === id);
+              if (template) setBullets([...template.steps]);
+            }}
+          >
+            <SelectTrigger className="h-8 text-xs bg-black/20 border-white/10 w-56">
+              <SelectValue placeholder="Usar um modelo de guideline" />
+            </SelectTrigger>
+            <SelectContent>
+              {STEP_TEMPLATES.map((t) => (
+                <SelectItem key={t.id} value={t.id} className="text-xs">
+                  {t.name} · {t.steps.length} passos
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
 
       <ul className="space-y-2 flex-1">
         {bullets.map((item, i) => (

@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { InteractionConfig, useCreateInteraction, getListInteractionsQueryKey, useListFormTemplates, useDeleteFormTemplate, getListFormTemplatesQueryKey } from "@workspace/api-client-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
+import { STEP_TEMPLATES } from "@/lib/step-templates";
 import { Plus, Type, Image as ImageIcon, Video as VideoIcon, Link as LinkIcon, Crosshair, Zap, Smile, Star, ListChecks, Bookmark, Trash2, Search } from "lucide-react";
 import React, { useState } from "react";
 import { FORM_PRESETS, BLANK_FORM_PRESET } from "./form-presets";
@@ -178,13 +179,17 @@ export function AddInteractionMenu({ videoId, currentTime, disabled, onAdd, trig
       keywords: normalize('react reacao emoji curtir aplauso sentimento'),
       onPick: () => handleAdd('react', 'React'),
     },
-    {
-      key: 'guideline',
-      label: 'Guideline',
+    ...STEP_TEMPLATES.map(t => ({
+      key: `guideline-${t.id}`,
+      label: `Guideline: ${t.name}`,
       icon: ListChecks,
-      keywords: normalize('guideline orientacao instrucoes passos regras topicos aviso'),
-      onPick: () => handleAdd('guideline', 'Guideline'),
-    },
+      keywords: normalize(`guideline orientacao instrucoes passos regras topicos ${t.name} ${t.steps.join(' ')}`),
+      onPick: () => handleAdd('guideline', t.name, {
+        question: t.name,
+        bullets: [...t.steps],
+        buttonLabel: 'Entendi',
+      }),
+    })),
     {
       key: 'score',
       label: 'Score',
@@ -295,7 +300,31 @@ export function AddInteractionMenu({ videoId, currentTime, disabled, onAdd, trig
         <MenuItem icon={Zap} label="Quiz" onClick={() => handleAdd('quiz', 'Quiz')} />
         <MenuItem icon={Smile} label="React" onClick={() => handleAdd('react', 'React')} />
         <MenuItem icon={Star} label="Score" onClick={() => handleAdd('score', 'Score')} />
-        <MenuItem icon={ListChecks} label="Guideline" onClick={() => handleAdd('guideline', 'Guideline')} />
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger className="flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer hover:bg-white/5 focus:bg-white/5 data-[state=open]:bg-white/5">
+            <div className="bg-white/5 p-1.5 rounded-md">
+              <ListChecks className="w-4 h-4 text-white/70" />
+            </div>
+            <span className="text-sm">Guideline</span>
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="w-60 bg-[#18181b] border-white/5 text-white shadow-2xl p-2 rounded-xl">
+            <div className="px-2 py-1.5 text-xs text-muted-foreground uppercase tracking-widest font-semibold mb-1">Modelos</div>
+            {STEP_TEMPLATES.map(t => (
+              <MenuItem
+                key={t.id}
+                icon={ListChecks}
+                label={`${t.name} · ${t.steps.length} passos`}
+                onClick={() => handleAdd('guideline', t.name, {
+                  question: t.name,
+                  bullets: [...t.steps],
+                  buttonLabel: 'Entendi',
+                })}
+              />
+            ))}
+            <div className="h-px bg-white/5 my-1.5" />
+            <MenuItem icon={Plus} label="Em branco" onClick={() => handleAdd('guideline', 'Guideline', { question: 'Antes de continuar', bullets: [''], buttonLabel: 'Entendi' })} />
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
         </>
         )}
 

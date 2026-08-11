@@ -10,41 +10,19 @@ export interface ScriptTemplate {
   items: string[];
 }
 
+import { STEP_TEMPLATES } from "@/lib/step-templates";
+
 const STORAGE_KEY = "vis-live-script-templates";
 
 /**
  * Roteiros de fábrica: aparecem no seletor mesmo antes de o usuário salvar
  * qualquer coisa. O prefixo no id evita colisão com os salvos por ele.
  */
-export const BUILT_IN_TEMPLATES: ScriptTemplate[] = [
-  {
-    id: "builtin:onboarding",
-    name: "Onboarding",
-    items: ["Welcome", "About", "Next Steps"],
-  },
-  {
-    id: "builtin:how-to",
-    name: "How to",
-    items: [
-      "Welcome",
-      "Problem (tell)",
-      "Solution (show)",
-      "Disclosure (tell)",
-      "Next Steps",
-    ],
-  },
-  {
-    id: "builtin:hands-on",
-    name: "Hands On, Demo",
-    items: [
-      "Welcome",
-      "Context (tell)",
-      "Demo (show)",
-      "Guidelines (tell)",
-      "Next Steps",
-    ],
-  },
-];
+export const BUILT_IN_TEMPLATES: ScriptTemplate[] = STEP_TEMPLATES.map((t) => ({
+  id: `builtin:${t.id}`,
+  name: t.name,
+  items: t.steps,
+}));
 
 export function isBuiltIn(id: string): boolean {
   return id.startsWith("builtin:");
