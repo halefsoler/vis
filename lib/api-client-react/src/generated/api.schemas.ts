@@ -214,7 +214,8 @@ export interface InteractionConfig {
   animationIn?: InteractionConfigAnimationIn;
   animationOut?: InteractionConfigAnimationOut;
   /**
-     * @minimum 10
+     * Opacidade do fundo do card. Em 0 o card some por completo, restando só o conteúdo.
+     * @minimum 0
      * @maximum 100
      */
   opacity?: number;

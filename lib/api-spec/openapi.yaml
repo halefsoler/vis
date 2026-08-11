@@ -937,7 +937,7 @@ components:
         animationOut:
           type: string
           enum: [pop, slide, fade, none]
-        opacity: { type: number, minimum: 10, maximum: 100 }
+        opacity: { type: number, minimum: 0, maximum: 100, description: "Opacidade do fundo do card. Em 0 o card some por completo, restando só o conteúdo." }
         buttonStyle:
           type: string
           enum: [rounded, square, text]

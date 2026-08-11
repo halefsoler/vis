@@ -84,8 +84,11 @@ export function InteractionOverlay({ interaction, branding, currentTime, isDismi
     };
   }
 
-  const isChromeless = interaction.kind === 'button' || interaction.kind === 'hotspot';
+  // Opacidade zero é pedido de card invisível: some também a moldura e a
+  // sombra, senão sobra um retângulo desenhado em volta do nada.
   const cardOpacity = config.opacity ?? 100;
+  const isChromeless =
+    interaction.kind === "button" || interaction.kind === "hotspot" || cardOpacity === 0;
 
   const getAnimClass = () => {
     if (isExiting) {

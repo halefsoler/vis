@@ -737,7 +737,7 @@ export function InteractionNode({ interaction, previewBox, branding, containerRe
                   </div>
                   <Slider
                     value={[cardOpacity]}
-                    min={10}
+                    min={0}
                     max={100}
                     step={5}
                     onValueChange={(vals) => handleConfigChange(c => ({...c, opacity: vals[0]}))}

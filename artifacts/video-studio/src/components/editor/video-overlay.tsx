@@ -209,9 +209,12 @@ export function VideoOverlay({
 
   // Botões/hotspots: apenas o elemento em si, sem cartão de fundo.
   // No editor mantemos uma borda tracejada sutil ao passar o mouse/selecionar para arrastar/redimensionar.
-  const isChromeless = interaction.kind === 'button' || interaction.kind === 'hotspot';
-
+  // Opacidade zero é pedido de card invisível: some também a moldura e a
+  // sombra, senão sobra um retângulo desenhado em volta do nada.
   const config = interaction.config || {};
+  const cardOpacityValue = config.opacity ?? 100;
+  const isChromeless =
+    interaction.kind === 'button' || interaction.kind === 'hotspot' || cardOpacityValue === 0;
   const cssVars = {
     "--primary": config.accentColor || branding?.primaryColor || "#10b981",
     "--bg": config.backgroundColor || branding?.backgroundColor || "#1c1c1c",
@@ -237,7 +240,7 @@ export function VideoOverlay({
   };
 
   const animClass = getAnimClass();
-  const cardOpacity = config.opacity ?? 100;
+  const cardOpacity = cardOpacityValue;
 
   return (
     <div
