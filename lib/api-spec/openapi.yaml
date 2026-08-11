@@ -918,6 +918,10 @@ components:
         scaleMaxLabel:
           type: string
           description: "Score: rótulo da ponta alta da escala."
+        textAlign:
+          type: string
+          enum: [left, center]
+          description: "Alinhamento de títulos, subtítulos e descrições do card."
         backgroundColor: { type: string }
         textColor: { type: string }
         accentColor: { type: string }

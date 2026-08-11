@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Interaction, Branding, useSubmitLead, useUpdateInteraction, getListInteractionsQueryKey, useListComments, getListCommentsQueryKey } from "@workspace/api-client-react";
-import { GripHorizontal, Settings2, Check, Loader2, X, ExternalLink, Plus, Trash2, Zap, Smile, Star, Link as LinkIcon, Type, MousePointer2, ChevronDown, MessageSquare } from "lucide-react";
+import { GripHorizontal, Settings2, Check, Loader2, X, ExternalLink, Plus, Trash2, Zap, Smile, Star, AlignLeft, AlignCenter, Link as LinkIcon, Type, MousePointer2, ChevronDown, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -494,7 +494,10 @@ export function InteractionNode({ interaction, previewBox, branding, containerRe
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-hidden relative" style={{ color: 'var(--text)' }}>
+        <div
+          className="flex-1 overflow-hidden relative"
+          style={{ color: 'var(--text)', textAlign: localConfig.textAlign ?? 'left' }}
+        >
           <ScaledContent>
             {interaction.kind === 'quiz' ? (
               <QuizPreview config={localConfig} onChange={handleConfigChange} onSave={() => saveChanges()} isEditable={isSelected} interaction={interaction} />
@@ -535,6 +538,34 @@ export function InteractionNode({ interaction, previewBox, branding, containerRe
               </h4>
 
               <div className="space-y-3">
+                <div className="space-y-1.5">
+                  <label className="text-xs text-white/70">Alinhamento do texto</label>
+                  <div className="flex gap-1.5">
+                    {([
+                      { value: 'left', label: 'Esquerda', icon: AlignLeft },
+                      { value: 'center', label: 'Centro', icon: AlignCenter },
+                    ] as const).map(({ value, label, icon: Icon }) => {
+                      const active = (localConfig.textAlign ?? 'left') === value;
+                      return (
+                        <Button
+                          key={value}
+                          size="sm"
+                          variant={active ? 'secondary' : 'ghost'}
+                          className="flex-1 h-8 gap-1.5 text-xs"
+                          onClick={() => {
+                            const next = { ...localConfig, textAlign: value };
+                            handleConfigChange(() => next);
+                            saveChanges(next);
+                          }}
+                        >
+                          <Icon className="w-3.5 h-3.5" />
+                          {label}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 <div className="space-y-1.5">
                   <label className="text-xs text-white/70">Ação durante exibição</label>
                   <Select 

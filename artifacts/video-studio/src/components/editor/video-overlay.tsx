@@ -277,7 +277,10 @@ export function VideoOverlay({
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-hidden relative" style={{ color: 'var(--text)' }}>
+        <div
+          className="flex-1 overflow-hidden relative"
+          style={{ color: 'var(--text)', textAlign: config.textAlign ?? 'left' }}
+        >
           <ScaledContent>
             {interaction.kind === 'quiz' ? (
               <QuizPreview config={config} interaction={interaction} isEditable={false} />

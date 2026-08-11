@@ -128,6 +128,17 @@ export interface FormField {
   placeholder?: string;
 }
 
+/**
+ * Alinhamento de títulos, subtítulos e descrições do card.
+ */
+export type InteractionConfigTextAlign = typeof InteractionConfigTextAlign[keyof typeof InteractionConfigTextAlign];
+
+
+export const InteractionConfigTextAlign = {
+  left: 'left',
+  center: 'center',
+} as const;
+
 export type InteractionConfigAnimationIn = typeof InteractionConfigAnimationIn[keyof typeof InteractionConfigAnimationIn];
 
 
@@ -190,6 +201,8 @@ export interface InteractionConfig {
   scaleMinLabel?: string;
   /** Score: rótulo da ponta alta da escala. */
   scaleMaxLabel?: string;
+  /** Alinhamento de títulos, subtítulos e descrições do card. */
+  textAlign?: InteractionConfigTextAlign;
   backgroundColor?: string;
   textColor?: string;
   accentColor?: string;

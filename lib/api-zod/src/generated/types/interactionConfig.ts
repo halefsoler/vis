@@ -9,6 +9,7 @@ import type { FormField } from './formField';
 import type { InteractionConfigAnimationIn } from './interactionConfigAnimationIn';
 import type { InteractionConfigAnimationOut } from './interactionConfigAnimationOut';
 import type { InteractionConfigButtonStyle } from './interactionConfigButtonStyle';
+import type { InteractionConfigTextAlign } from './interactionConfigTextAlign';
 
 /**
  * Kind-specific configuration payload
@@ -40,6 +41,8 @@ export interface InteractionConfig {
   scaleMinLabel?: string;
   /** Score: rótulo da ponta alta da escala. */
   scaleMaxLabel?: string;
+  /** Alinhamento de títulos, subtítulos e descrições do card. */
+  textAlign?: InteractionConfigTextAlign;
   backgroundColor?: string;
   textColor?: string;
   accentColor?: string;

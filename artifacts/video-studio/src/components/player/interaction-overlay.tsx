@@ -120,7 +120,10 @@ export function InteractionOverlay({ interaction, branding, currentTime, isDismi
             style={{ background: "var(--bg)", opacity: cardOpacity / 100 }}
           />
         )}
-        <div className="flex-1 overflow-hidden relative" style={{ color: "var(--text)" }}>
+        <div
+          className="flex-1 overflow-hidden relative"
+          style={{ color: "var(--text)", textAlign: interaction.config.textAlign ?? "left" }}
+        >
           <ScaledContent>
             <InteractionContent interaction={interaction} onComplete={onComplete} />
           </ScaledContent>
