@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Check,
   Combine,
   Download,
   Loader2,
@@ -65,7 +66,6 @@ function TakeCard({
   hint,
   blob,
   durationSec,
-  fileName,
   baseName,
   onSaveToLives,
   onCreateProject,
@@ -75,13 +75,15 @@ function TakeCard({
   hint: string;
   blob: Blob;
   durationSec: number;
-  fileName: string;
   baseName: string;
   onSaveToLives: () => void;
   onCreateProject: () => void;
   canExport: boolean;
 }) {
   const url = useBlobUrl(blob);
+  // O contêiner depende do codec gravado: com H.264 a renderização já entrega
+  // MP4. Rótulo e extensão precisam seguir o arquivo, não o contrário.
+  const format = blob.type.includes("mp4") ? "MP4" : "WebM";
   return (
     <div className="rounded-xl border border-border overflow-hidden">
       <video src={url} controls className="w-full aspect-video bg-black" />
@@ -91,7 +93,7 @@ function TakeCard({
           <p className="text-[11px] text-muted-foreground leading-snug">{hint}</p>
         </div>
         <p className="text-[11px] font-mono text-muted-foreground">
-          {formatClock(durationSec)} · {formatSize(blob.size)} · WebM
+          {formatClock(durationSec)} · {formatSize(blob.size)} · {format}
         </p>
         <div className="space-y-2">
           <Button
@@ -115,9 +117,9 @@ function TakeCard({
               Criar interações
             </Button>
             <Button size="sm" variant="outline" className="gap-2" asChild>
-              <a href={url} download={fileName}>
+              <a href={url} download={`${baseName}.${format.toLowerCase()}`}>
                 <Download className="w-3.5 h-3.5" />
-                WebM
+                {format}
               </a>
             </Button>
           </div>
@@ -212,9 +214,19 @@ export function LiveResult({
 
       {scenes.length > 1 && (
         <div className="space-y-2">
-          <Label className="text-xs uppercase tracking-wide text-muted-foreground">
-            Partes da gravação
-          </Label>
+          <div className="flex items-baseline justify-between gap-3 flex-wrap">
+            <Label className="text-xs uppercase tracking-wide text-muted-foreground">
+              Partes da gravação
+            </Label>
+            {/* Sem esta linha a tela não conta que a renderização já
+                aconteceu, e as partes parecem soltas mesmo depois de unidas. */}
+            {joined && (
+              <span className="text-[11px] text-emerald-500 flex items-center gap-1.5">
+                <Check className="w-3.5 h-3.5" />
+                Já renderizadas num vídeo só de {formatClock(totalSec)}, abaixo
+              </span>
+            )}
+          </div>
           <SceneStrip
             scenes={scenes}
             selectedId={selected.id}
@@ -230,7 +242,6 @@ export function LiveResult({
           hint="Com as trocas de layout aplicadas, do jeito que você conduziu."
           blob={finalEdited}
           durationSec={totalSec}
-          fileName={`${title} - editado.webm`}
           baseName={`${title} - editado`}
           canExport={canExportWhole}
           onSaveToLives={() => onExport(finalEdited, title, totalSec, "live")}
@@ -241,7 +252,6 @@ export function LiveResult({
           hint="Tela e rosto o tempo inteiro, sem cortes, para reaproveitar depois."
           blob={finalFull}
           durationSec={totalSec}
-          fileName={`${title} - completo.webm`}
           baseName={`${title} - completo`}
           canExport={canExportWhole}
           onSaveToLives={() => onExport(finalFull, `${title} (completo)`, totalSec, "live")}
@@ -319,8 +329,9 @@ export function LiveResult({
       <p className="text-[11px] text-muted-foreground leading-relaxed">
         <strong className="text-foreground">Salvar em Lives</strong> guarda a gravação com o
         nome escolhido, na pasta Lives. <strong className="text-foreground">Criar
-        interações</strong> leva o vídeo direto para o canvas. Os arquivos saem em WebM; a
-        conversão para MP4 depende do mesmo passo de processamento.
+        interações</strong> leva o vídeo direto para o canvas. O formato do arquivo está
+        indicado em cada um: gravações em H.264 já saem em MP4, e os botões de MP4 e WAV
+        convertem sob demanda, aqui mesmo no navegador.
       </p>
     </div>
   );
