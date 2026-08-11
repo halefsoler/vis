@@ -32,6 +32,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { useCursor } from "@/components/cursor-provider";
 import { useUploads } from "@/components/uploads-provider";
 import { uploadBlob } from "@/lib/upload";
 import { LiveSetupPanel } from "@/components/live/live-setup-panel";
@@ -124,6 +125,12 @@ export default function LivePage() {
     mode: settings.faceMode,
     side: settings.faceSide,
   };
+
+  // A onda do layout de áudio usa a cor de ponteiro escolhida pelo usuário:
+  // a gravação sai com a mesma identidade do estúdio dele.
+  const { color: accentColor } = useCursor();
+  const accentRef = useRef(accentColor);
+  accentRef.current = accentColor;
 
   const screenStream = useRef<MediaStream | null>(null);
   const cameraStream = useRef<MediaStream | null>(null);
@@ -317,12 +324,14 @@ export default function LivePage() {
         getLayout: () => layoutRef.current,
         getFace: () => faceRef.current,
         getWaveform: waveform,
+        getAccent: () => accentRef.current,
       });
       // O arquivo completo ignora as transições: rosto sempre no quadro.
       const full = new LiveCompositor({
         getLayout: () => "screen-face",
         getFace: () => faceRef.current,
         getWaveform: waveform,
+        getAccent: () => accentRef.current,
       });
       for (const comp of [edited, full]) {
         comp.setScreenStream(screen);

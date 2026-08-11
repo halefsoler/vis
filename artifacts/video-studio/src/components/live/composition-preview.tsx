@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 
+import { useCursor } from "@/components/cursor-provider";
 import { LiveCompositor, type Rect } from "@/lib/live/compositor";
 import {
   OUTPUT_HEIGHT,
@@ -80,6 +81,11 @@ export function CompositionPreview({ settings, cameraStream }: CompositionPrevie
     side: settings.faceSide,
   };
 
+  // Mesma cor de ponteiro que a gravação vai usar na onda de áudio.
+  const { color: accentColor } = useCursor();
+  const accentRef = useRef(accentColor);
+  accentRef.current = accentColor;
+
   useEffect(() => {
     const compositor = new LiveCompositor({
       getLayout: () => "screen-face",
@@ -87,6 +93,7 @@ export function CompositionPreview({ settings, cameraStream }: CompositionPrevie
       width: OUTPUT_WIDTH,
       height: OUTPUT_HEIGHT,
       drawScreenFallback: drawMockScreen,
+      getAccent: () => accentRef.current,
     });
     // O canvas vai direto para a página: aqui não há gravação, então não faz
     // sentido passar por captureStream e por um elemento de vídeo.

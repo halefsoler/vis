@@ -50,6 +50,27 @@ export interface CompositorOptions {
   drawScreenFallback?: (ctx: CanvasRenderingContext2D, rect: Rect) => void;
   /** Amostras do microfone para o layout de áudio. Null quando não há som. */
   getWaveform?: () => Float32Array | null;
+  /**
+   * Cor de destaque da onda, em hexadecimal. Vem da cor de ponteiro escolhida
+   * pelo usuário: a gravação sai com a mesma identidade do estúdio dele.
+   */
+  getAccent?: () => string;
+}
+
+const DEFAULT_ACCENT = "#7c5cfc";
+
+function hexToRgb(hex: string): [number, number, number] {
+  const clean = hex.replace("#", "").trim();
+  const full =
+    clean.length === 3
+      ? clean
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : clean;
+  const n = Number.parseInt(full, 16);
+  if (!Number.isFinite(n) || full.length !== 6) return [124, 92, 252];
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
 export interface Rect {
@@ -289,40 +310,105 @@ export class LiveCompositor {
     this.ctx.drawImage(video, fit.x, fit.y, fit.w, fit.h);
   }
 
-  /**
-   * Layout de áudio: fundo preto e uma única linha reagindo à voz. Sem grade,
-   * sem moldura, sem texto — a intenção é que a atenção vá para o que se diz.
-   */
-  private drawWaveform({ x, y, w, h }: Rect): void {
-    const ctx = this.ctx;
+  /** Reduz as amostras cruas a uma curva, já suavizada, entre -1 e 1. */
+  private waveValues(points: number): number[] {
     const samples = this.options.getWaveform?.() ?? null;
-    const midY = y + h / 2;
-    // Amplitude generosa: a fala normal ocupa pouco do intervalo bruto.
-    const amplitude = h * 0.3;
-    const points = 240;
-
-    ctx.beginPath();
+    const raw: number[] = [];
     for (let i = 0; i <= points; i++) {
-      const px = x + (i / points) * w;
       let value = 0;
       if (samples && samples.length) {
-        // Média de uma fatia: suaviza o traço sem perder o formato da onda.
+        // Média de uma fatia: tira o serrilhado sem perder o formato da onda.
         const from = Math.floor((i / points) * samples.length);
         const to = Math.min(samples.length, Math.floor(((i + 1) / points) * samples.length) + 1);
         let sum = 0;
         for (let s = from; s < to; s++) sum += samples[s]!;
         value = sum / Math.max(1, to - from);
       }
-      const py = midY - value * amplitude;
+      raw.push(value);
+    }
+    // Média móvel de três: o traço fica contínuo em vez de picotado.
+    return raw.map((v, i) => {
+      const prev = raw[i - 1] ?? v;
+      const next = raw[i + 1] ?? v;
+      return (prev + v * 2 + next) / 4;
+    });
+  }
+
+  /**
+   * Traça uma camada da onda, espelhada em torno do eixo. O envelope faz as
+   * pontas morrerem nas bordas, senão a onda parece cortada pelo quadro.
+   */
+  private waveLayer(values: number[], rect: Rect, amplitude: number): void {
+    const ctx = this.ctx;
+    const midY = rect.y + rect.h / 2;
+    const points = values.length - 1;
+
+    ctx.beginPath();
+    for (let i = 0; i <= points; i++) {
+      const t = i / points;
+      const px = rect.x + t * rect.w;
+      // Meio seno: 0 nas bordas, 1 no centro.
+      const envelope = Math.sin(t * Math.PI);
+      const value = values[i]!;
+      const py = midY - value * amplitude * envelope;
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
+    // Volta espelhando: fecha a forma simétrica em torno do eixo.
+    for (let i = points; i >= 0; i--) {
+      const t = i / points;
+      const px = rect.x + t * rect.w;
+      const envelope = Math.sin(t * Math.PI);
+      const value = values[i]!;
+      ctx.lineTo(px, midY + value * amplitude * envelope);
+    }
+    ctx.closePath();
+    ctx.stroke();
+  }
 
-    ctx.strokeStyle = "#fafafa";
-    ctx.lineWidth = 3;
+  /**
+   * Layout de áudio: fundo escuro e camadas de onda em degradê, do branco no
+   * centro à cor de destaque nas pontas. As camadas usam a mesma leitura do
+   * microfone com defasagens diferentes — é o que dá a sensação de volume, sem
+   * inventar movimento que não existe no som.
+   */
+  private drawWaveform(rect: Rect): void {
+    const ctx = this.ctx;
+    const { x, y, w, h } = rect;
+    const accent = this.options.getAccent?.() ?? DEFAULT_ACCENT;
+    const [r, g, b] = hexToRgb(accent);
+    const values = this.waveValues(200);
+    const base = h * 0.34;
+
+    const gradient = ctx.createLinearGradient(x, 0, x + w, 0);
+    gradient.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.85)`);
+    gradient.addColorStop(0.35, "rgba(255, 255, 255, 0.95)");
+    gradient.addColorStop(0.65, "rgba(255, 255, 255, 0.95)");
+    gradient.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0.85)`);
+
+    ctx.save();
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
-    ctx.stroke();
+    ctx.strokeStyle = gradient;
+
+    // Um brilho suave na cor escolhida separa a onda do fundo sem moldura.
+    ctx.shadowColor = `rgba(${r}, ${g}, ${b}, 0.55)`;
+
+    // Todas as camadas têm o mesmo desenho, em escalas diferentes: aninhadas,
+    // lêem-se como uma onda só com profundidade. Com defasagens elas viravam
+    // ondas concorrentes, e o quadro ficava sujo.
+    const layers = [
+      { amplitude: base, width: 2, alpha: 0.16, blur: 30 },
+      { amplitude: base * 0.66, width: 3, alpha: 0.34, blur: 22 },
+      { amplitude: base * 0.36, width: 5, alpha: 1, blur: 16 },
+    ];
+    for (const layer of layers) {
+      ctx.globalAlpha = layer.alpha;
+      ctx.lineWidth = layer.width;
+      ctx.shadowBlur = layer.blur;
+      this.waveLayer(values, rect, layer.amplitude);
+    }
+    ctx.restore();
   }
 
   private draw(): void {
@@ -335,6 +421,21 @@ export class LiveCompositor {
     this.ctx.fillRect(0, 0, width, height);
 
     if (layout === "audio") {
+      // Um halo largo e discreto atrás da onda: tira o preto chapado sem
+      // competir com ela.
+      const [r, g, b] = hexToRgb(this.options.getAccent?.() ?? DEFAULT_ACCENT);
+      const halo = this.ctx.createRadialGradient(
+        width / 2,
+        height / 2,
+        0,
+        width / 2,
+        height / 2,
+        width * 0.55,
+      );
+      halo.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.16)`);
+      halo.addColorStop(1, "rgba(0, 0, 0, 0)");
+      this.ctx.fillStyle = halo;
+      this.ctx.fillRect(0, 0, width, height);
       this.drawWaveform(full);
       return;
     }
