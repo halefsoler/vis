@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Combine,
   Download,
-  Layers,
   Loader2,
   MonitorPlay,
   RotateCcw,
@@ -14,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LiveScript, type ScriptItem } from "@/components/live/live-script";
+import { SceneStrip } from "@/components/live/scene-strip";
 import { LAYOUTS, type LayoutCut } from "@/lib/live/types";
 import { joinParts } from "@/lib/live/ffmpeg";
 import { DownloadConverted } from "@/components/live/download-converted";
@@ -215,20 +215,11 @@ export function LiveResult({
           <Label className="text-xs uppercase tracking-wide text-muted-foreground">
             Partes da gravação
           </Label>
-          <div className="flex flex-wrap gap-2">
-            {scenes.map((scene, index) => (
-              <Button
-                key={scene.id}
-                size="sm"
-                variant={scene.id === selected.id ? "default" : "outline"}
-                onClick={() => setSelectedId(scene.id)}
-                className="gap-2 font-mono text-xs"
-              >
-                <Layers className="w-3.5 h-3.5" />
-                {index + 1} · {formatClock(scene.durationSec)}
-              </Button>
-            ))}
-          </div>
+          <SceneStrip
+            scenes={scenes}
+            selectedId={selected.id}
+            onSelect={setSelectedId}
+          />
         </div>
       )}
 
