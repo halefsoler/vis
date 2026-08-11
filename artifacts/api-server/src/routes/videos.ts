@@ -1,10 +1,11 @@
 import { Router, type IRouter } from "express";
 import { validateInteractionConfig } from "../lib/safe-url";
-import { eq, desc, asc, sql } from "drizzle-orm";
+import { eq, desc, asc, sql, inArray } from "drizzle-orm";
 import {
   db,
   videosTable,
   interactionsTable,
+  interactionLinksTable,
   leadsTable,
   brandingTable,
 } from "@workspace/db";
@@ -20,6 +21,12 @@ import {
   DeleteVideoParams,
   ListInteractionsParams,
   ListInteractionsResponse,
+  ListInteractionLinksParams,
+  ListInteractionLinksResponse,
+  CreateInteractionLinkParams,
+  CreateInteractionLinkBody,
+  CreateInteractionLinkResponse,
+  DeleteInteractionLinkParams,
   CreateInteractionParams,
   CreateInteractionBody,
   CreateInteractionResponse,
@@ -262,6 +269,79 @@ router.patch("/interactions/:id", async (req, res): Promise<void> => {
     return;
   }
   res.json(UpdateInteractionResponse.parse(ser(item)));
+});
+
+/**
+ * Ligações entre cards. São dado próprio, e não um retrato da ordem do tempo:
+ * quem edita cria, remove e religa como quiser.
+ */
+router.get("/videos/:id/links", async (req, res): Promise<void> => {
+  const params = ListInteractionLinksParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const items = await db
+    .select()
+    .from(interactionLinksTable)
+    .where(eq(interactionLinksTable.videoId, params.data.id));
+  res.json(ListInteractionLinksResponse.parse(items.map(ser)));
+});
+
+router.post("/videos/:id/links", async (req, res): Promise<void> => {
+  const params = CreateInteractionLinkParams.safeParse(req.params);
+  const body = CreateInteractionLinkBody.safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({ error: (params.error ?? body.error)?.message });
+    return;
+  }
+  if (body.data.fromId === body.data.toId) {
+    res.status(400).json({ error: "Um card não se liga a si mesmo." });
+    return;
+  }
+
+  // Os dois cards precisam ser deste vídeo: ligar cards de projetos
+  // diferentes desenharia uma linha que nunca aparece em lugar nenhum.
+  const ends = await db
+    .select()
+    .from(interactionsTable)
+    .where(inArray(interactionsTable.id, [body.data.fromId, body.data.toId]));
+  const belong = ends.length === 2 && ends.every((i) => i.videoId === params.data.id);
+  if (!belong) {
+    res.status(400).json({ error: "Cards inválidos para este vídeo." });
+    return;
+  }
+
+  // Religar a mesma dupla substitui em vez de acumular.
+  const [created] = await db
+    .insert(interactionLinksTable)
+    .values({
+      videoId: params.data.id,
+      fromId: body.data.fromId,
+      toId: body.data.toId,
+      fromSide: body.data.fromSide ?? "right",
+      toSide: body.data.toSide ?? "left",
+    })
+    .onConflictDoUpdate({
+      target: [interactionLinksTable.fromId, interactionLinksTable.toId],
+      set: {
+        fromSide: body.data.fromSide ?? "right",
+        toSide: body.data.toSide ?? "left",
+      },
+    })
+    .returning();
+
+  res.status(201).json(CreateInteractionLinkResponse.parse(ser(created)));
+});
+
+router.delete("/links/:id", async (req, res): Promise<void> => {
+  const params = DeleteInteractionLinkParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  await db.delete(interactionLinksTable).where(eq(interactionLinksTable.id, params.data.id));
+  res.status(204).end();
 });
 
 router.delete("/interactions/:id", async (req, res): Promise<void> => {

@@ -175,6 +175,60 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Interaction"
+  /videos/{id}/links:
+    get:
+      operationId: listInteractionLinks
+      tags: [interactions]
+      summary: List the connections between a video's interactions
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Links
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InteractionLink"
+    post:
+      operationId: createInteractionLink
+      tags: [interactions]
+      summary: Connect two interactions
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InteractionLinkInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InteractionLink"
+  /links/{id}:
+    delete:
+      operationId: deleteInteractionLink
+      tags: [interactions]
+      summary: Remove a connection
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
   /interactions/{id}:
     patch:
       operationId: updateInteraction
@@ -957,6 +1011,25 @@ components:
         buttonTextColor:
           type: string
           description: "Cor do texto do botão em HEX (#RRGGBB)."
+    InteractionLink:
+      type: object
+      required: [id, videoId, fromId, toId, fromSide, toSide, createdAt]
+      properties:
+        id: { type: integer }
+        videoId: { type: integer }
+        fromId: { type: integer }
+        toId: { type: integer }
+        fromSide: { type: string, enum: [top, right, bottom, left] }
+        toSide: { type: string, enum: [top, right, bottom, left] }
+        createdAt: { type: string }
+    InteractionLinkInput:
+      type: object
+      required: [fromId, toId]
+      properties:
+        fromId: { type: integer }
+        toId: { type: integer }
+        fromSide: { type: string, enum: [top, right, bottom, left] }
+        toSide: { type: string, enum: [top, right, bottom, left] }
     FormField:
       type: object
       required: [label, fieldType, required]

@@ -360,6 +360,60 @@ export const CreateInteractionResponse = zod.object({
 
 
 /**
+ * @summary List the connections between a video's interactions
+ */
+export const ListInteractionLinksParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const ListInteractionLinksResponseItem = zod.object({
+  "id": zod.int(),
+  "videoId": zod.int(),
+  "fromId": zod.int(),
+  "toId": zod.int(),
+  "fromSide": zod.enum(['top', 'right', 'bottom', 'left']),
+  "toSide": zod.enum(['top', 'right', 'bottom', 'left']),
+  "createdAt": zod.string()
+})
+export const ListInteractionLinksResponse = zod.array(ListInteractionLinksResponseItem)
+
+
+/**
+ * @summary Connect two interactions
+ */
+export const CreateInteractionLinkParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const CreateInteractionLinkBody = zod.object({
+  "fromId": zod.int(),
+  "toId": zod.int(),
+  "fromSide": zod.enum(['top', 'right', 'bottom', 'left']).optional(),
+  "toSide": zod.enum(['top', 'right', 'bottom', 'left']).optional()
+})
+
+export const CreateInteractionLinkResponse = zod.object({
+  "id": zod.int(),
+  "videoId": zod.int(),
+  "fromId": zod.int(),
+  "toId": zod.int(),
+  "fromSide": zod.enum(['top', 'right', 'bottom', 'left']),
+  "toSide": zod.enum(['top', 'right', 'bottom', 'left']),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Remove a connection
+ */
+export const DeleteInteractionLinkParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const DeleteInteractionLinkResponse = zod.void()
+
+
+/**
  * @summary Update an interaction (position, size, timing, config, style)
  */
 export const UpdateInteractionParams = zod.object({

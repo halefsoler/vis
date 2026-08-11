@@ -294,6 +294,63 @@ export interface Interaction {
   createdAt: string;
 }
 
+export type InteractionLinkFromSide = typeof InteractionLinkFromSide[keyof typeof InteractionLinkFromSide];
+
+
+export const InteractionLinkFromSide = {
+  top: 'top',
+  right: 'right',
+  bottom: 'bottom',
+  left: 'left',
+} as const;
+
+export type InteractionLinkToSide = typeof InteractionLinkToSide[keyof typeof InteractionLinkToSide];
+
+
+export const InteractionLinkToSide = {
+  top: 'top',
+  right: 'right',
+  bottom: 'bottom',
+  left: 'left',
+} as const;
+
+export interface InteractionLink {
+  id: number;
+  videoId: number;
+  fromId: number;
+  toId: number;
+  fromSide: InteractionLinkFromSide;
+  toSide: InteractionLinkToSide;
+  createdAt: string;
+}
+
+export type InteractionLinkInputFromSide = typeof InteractionLinkInputFromSide[keyof typeof InteractionLinkInputFromSide];
+
+
+export const InteractionLinkInputFromSide = {
+  top: 'top',
+  right: 'right',
+  bottom: 'bottom',
+  left: 'left',
+} as const;
+
+export type InteractionLinkInputToSide = typeof InteractionLinkInputToSide[keyof typeof InteractionLinkInputToSide];
+
+
+export const InteractionLinkInputToSide = {
+  top: 'top',
+  right: 'right',
+  bottom: 'bottom',
+  left: 'left',
+} as const;
+
+export interface InteractionLinkInput {
+  fromId: number;
+  toId: number;
+  fromSide?: InteractionLinkInputFromSide;
+  toSide?: InteractionLinkInputToSide;
+}
+
 export type InteractionInputKind = typeof InteractionInputKind[keyof typeof InteractionInputKind];
 
 

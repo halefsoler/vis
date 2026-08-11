@@ -34,6 +34,8 @@ import type {
   HealthStatus,
   Interaction,
   InteractionInput,
+  InteractionLink,
+  InteractionLinkInput,
   InteractionUpdate,
   Lead,
   LeadInput,
@@ -673,6 +675,226 @@ export const useCreateInteraction = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getCreateInteractionMutationOptions(options));
+    }
+
+export const getListInteractionLinksUrl = (id: number,) => {
+
+
+
+
+  return `/api/videos/${id}/links`
+}
+
+/**
+ * @summary List the connections between a video's interactions
+ */
+export const listInteractionLinks = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<InteractionLink[]> => {
+
+  return customFetch<InteractionLink[]>(getListInteractionLinksUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListInteractionLinksQueryKey = (id: number,) => {
+    return [
+    `/api/videos/${id}/links`
+    ] as const;
+    }
+
+
+export const getListInteractionLinksQueryOptions = <TData = Awaited<ReturnType<typeof listInteractionLinks>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listInteractionLinks>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListInteractionLinksQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listInteractionLinks>>> = ({ signal }) => listInteractionLinks(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listInteractionLinks>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListInteractionLinksQueryResult = NonNullable<Awaited<ReturnType<typeof listInteractionLinks>>>
+export type ListInteractionLinksQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List the connections between a video's interactions
+ */
+
+export function useListInteractionLinks<TData = Awaited<ReturnType<typeof listInteractionLinks>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listInteractionLinks>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListInteractionLinksQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateInteractionLinkUrl = (id: number,) => {
+
+
+
+
+  return `/api/videos/${id}/links`
+}
+
+/**
+ * @summary Connect two interactions
+ */
+export const createInteractionLink = async (id: number,
+    interactionLinkInput: InteractionLinkInput, options?: Parameters<typeof customFetch>[1]): Promise<InteractionLink> => {
+
+  return customFetch<InteractionLink>(getCreateInteractionLinkUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(interactionLinkInput)
+  }
+);}
+
+
+
+
+
+export const getCreateInteractionLinkMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createInteractionLink>>, TError,{id: number;data: BodyType<InteractionLinkInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createInteractionLink>>, TError,{id: number;data: BodyType<InteractionLinkInput>}, TContext> => {
+
+const mutationKey = ['createInteractionLink'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createInteractionLink>>, {id: number;data: BodyType<InteractionLinkInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createInteractionLink(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateInteractionLinkMutationResult = NonNullable<Awaited<ReturnType<typeof createInteractionLink>>>
+    export type CreateInteractionLinkMutationBody = BodyType<InteractionLinkInput>
+    export type CreateInteractionLinkMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Connect two interactions
+ */
+export const useCreateInteractionLink = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createInteractionLink>>, TError,{id: number;data: BodyType<InteractionLinkInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createInteractionLink>>,
+        TError,
+        {id: number;data: BodyType<InteractionLinkInput>},
+        TContext
+      > => {
+      return useMutation(getCreateInteractionLinkMutationOptions(options));
+    }
+
+export const getDeleteInteractionLinkUrl = (id: number,) => {
+
+
+
+
+  return `/api/links/${id}`
+}
+
+/**
+ * @summary Remove a connection
+ */
+export const deleteInteractionLink = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteInteractionLinkUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteInteractionLinkMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteInteractionLink>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteInteractionLink>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deleteInteractionLink'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteInteractionLink>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteInteractionLink(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteInteractionLinkMutationResult = NonNullable<Awaited<ReturnType<typeof deleteInteractionLink>>>
+
+    export type DeleteInteractionLinkMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Remove a connection
+ */
+export const useDeleteInteractionLink = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteInteractionLink>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteInteractionLink>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeleteInteractionLinkMutationOptions(options));
     }
 
 export const getUpdateInteractionUrl = (id: number,) => {
