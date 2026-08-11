@@ -51,10 +51,31 @@ async function writeParts(ffmpeg: FFmpeg, parts: Blob[]): Promise<string[]> {
   const names: string[] = [];
   for (const [index, part] of parts.entries()) {
     const name = `part-${index}.webm`;
-    ffmpeg.writeFile(name, new Uint8Array(await part.arrayBuffer()));
+    // Sem o await, a escrita podia não ter terminado quando o exec começasse,
+    // e o ffmpeg abria um arquivo incompleto.
+    await ffmpeg.writeFile(name, new Uint8Array(await part.arrayBuffer()));
     names.push(name);
   }
   return names;
+}
+
+/**
+ * `exec` devolve o código de saída em vez de lançar erro. Ignorá-lo era o que
+ * transformava uma falha do ffmpeg num arquivo de zero byte entregue como se
+ * fosse resultado bom.
+ */
+async function run(ffmpeg: FFmpeg, args: string[], log: string[]): Promise<void> {
+  const code = await ffmpeg.exec(args);
+  if (code !== 0) {
+    throw new Error(`ffmpeg falhou (código ${code}). ${log.slice(-8).join(" ")}`);
+  }
+}
+
+/** Lê o resultado exigindo que ele exista e tenha conteúdo. */
+async function readOutput(ffmpeg: FFmpeg, name: string, type: string): Promise<Blob> {
+  const blob = toBlob(await ffmpeg.readFile(name), type);
+  if (blob.size === 0) throw new Error("O ffmpeg gerou um arquivo vazio.");
+  return blob;
 }
 
 /**
@@ -88,11 +109,9 @@ export async function joinParts(
   if (parts.length === 0) throw new Error("Nada para juntar.");
   if (parts.length === 1) return parts[0]!;
 
-  const ffmpeg = await getFfmpeg();
-  const unsubscribe = onProgress
-    ? ffmpeg.on("progress", ({ progress }) => onProgress({ ratio: progress }))
-    : undefined;
-  void unsubscribe;
+  const log: string[] = [];
+  const ffmpeg = await getFfmpeg((line) => log.push(line));
+  if (onProgress) ffmpeg.on("progress", ({ progress }) => onProgress({ ratio: progress }));
 
   const names = await writeParts(ffmpeg, parts);
   // O demuxer `concat` lê a lista de um arquivo de texto.
@@ -101,21 +120,16 @@ export async function joinParts(
   await ffmpeg.writeFile(listName, new TextEncoder().encode(list));
 
   const outName = "joined.webm";
-  await ffmpeg.exec([
-    "-f",
-    "concat",
-    "-safe",
-    "0",
-    "-i",
-    listName,
-    "-c",
-    "copy",
-    outName,
-  ]);
-
-  const data = await ffmpeg.readFile(outName);
-  await cleanup(ffmpeg, [...names, listName, outName]);
-  return toBlob(data, "video/webm");
+  try {
+    await run(
+      ffmpeg,
+      ["-f", "concat", "-safe", "0", "-i", listName, "-c", "copy", outName],
+      log,
+    );
+    return await readOutput(ffmpeg, outName, "video/webm");
+  } finally {
+    await cleanup(ffmpeg, [...names, listName, outName]);
+  }
 }
 
 /**
@@ -127,7 +141,8 @@ export async function toMp4(
   source: Blob,
   onProgress?: (progress: FfmpegProgress) => void,
 ): Promise<Blob> {
-  const ffmpeg = await getFfmpeg();
+  const log: string[] = [];
+  const ffmpeg = await getFfmpeg((line) => log.push(line));
   if (onProgress) ffmpeg.on("progress", ({ progress }) => onProgress({ ratio: progress }));
 
   const inName = "input.webm";
@@ -135,29 +150,22 @@ export async function toMp4(
   await ffmpeg.writeFile(inName, new Uint8Array(await source.arrayBuffer()));
 
   try {
-    // Caminho barato: copia o vídeo, recodifica só o áudio.
-    await ffmpeg.exec(["-i", inName, "-c:v", "copy", "-c:a", "aac", outName]);
-    const data = await ffmpeg.readFile(outName);
+    try {
+      // Caminho barato: copia o vídeo, recodifica só o áudio.
+      await run(ffmpeg, ["-i", inName, "-c:v", "copy", "-c:a", "aac", outName], log);
+      return await readOutput(ffmpeg, outName, "video/mp4");
+    } catch {
+      // Gravado em VP8/VP9: não há como copiar, o vídeo precisa ser recodificado.
+      await run(
+        ffmpeg,
+        // eslint-disable-next-line prettier/prettier
+        ["-i", inName, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac", "-y", outName],
+        log,
+      );
+      return await readOutput(ffmpeg, outName, "video/mp4");
+    }
+  } finally {
     await cleanup(ffmpeg, [inName, outName]);
-    return toBlob(data, "video/mp4");
-  } catch {
-    // Gravado em VP8/VP9: não há como copiar, o vídeo precisa ser recodificado.
-    await ffmpeg.exec([
-      "-i",
-      inName,
-      "-c:v",
-      "libx264",
-      "-preset",
-      "veryfast",
-      "-crf",
-      "23",
-      "-c:a",
-      "aac",
-      outName,
-    ]);
-    const data = await ffmpeg.readFile(outName);
-    await cleanup(ffmpeg, [inName, outName]);
-    return toBlob(data, "video/mp4");
   }
 }
 
@@ -166,15 +174,17 @@ export async function toWav(
   source: Blob,
   onProgress?: (progress: FfmpegProgress) => void,
 ): Promise<Blob> {
-  const ffmpeg = await getFfmpeg();
+  const log: string[] = [];
+  const ffmpeg = await getFfmpeg((line) => log.push(line));
   if (onProgress) ffmpeg.on("progress", ({ progress }) => onProgress({ ratio: progress }));
 
   const inName = "input-audio.webm";
   const outName = "output.wav";
   await ffmpeg.writeFile(inName, new Uint8Array(await source.arrayBuffer()));
-  await ffmpeg.exec(["-i", inName, "-vn", "-acodec", "pcm_s16le", outName]);
-
-  const data = await ffmpeg.readFile(outName);
-  await cleanup(ffmpeg, [inName, outName]);
-  return toBlob(data, "audio/wav");
+  try {
+    await run(ffmpeg, ["-i", inName, "-vn", "-acodec", "pcm_s16le", outName], log);
+    return await readOutput(ffmpeg, outName, "audio/wav");
+  } finally {
+    await cleanup(ffmpeg, [inName, outName]);
+  }
 }
